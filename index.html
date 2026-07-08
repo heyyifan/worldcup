@@ -18,6 +18,11 @@
   h1 { font-size:42px; font-weight:700; letter-spacing:-0.5px; line-height:1.12; max-width:840px; }
   .sub { color:var(--muted); font-size:17px; margin:14px 0 6px; max-width:760px; line-height:1.55; }
   .rule { border:none; border-top:1px solid var(--line); margin:26px 0; }
+  .statband { display:grid; grid-template-columns:repeat(4,1fr); gap:28px; margin:2px 0; }
+  @media (max-width:860px){ .statband{ grid-template-columns:repeat(2,1fr); row-gap:22px; } }
+  .statband .sn { font-size:40px; font-weight:700; letter-spacing:-1px; line-height:1.05; color:var(--hl); }
+  .statband .sc { font-family:-apple-system,Helvetica,Arial,sans-serif; font-size:12px; color:var(--muted);
+                  margin-top:6px; line-height:1.45; max-width:230px; }
   .controls { display:flex; gap:22px; flex-wrap:wrap; align-items:baseline; margin:0 0 8px;
               font-family:-apple-system,Helvetica,Arial,sans-serif; }
   .controls label { font-size:10.5px; color:var(--muted); display:block; letter-spacing:0.1em;
@@ -91,6 +96,8 @@
   <div class="kicker">Team travel, 2014 to 2026</div>
   <h1>Moving the World Cup</h1>
   <p class="sub">Every flight and bus ride taken by every national team across the last four World Cups, reconstructed from match records and base camps. 2026 group-stage distances validated against ESPN published figures (within 2%); other tournaments built from the same verified coordinates. Emissions use full-aircraft charter attribution.</p>
+  <hr class="rule">
+  <div class="statband" id="statband"></div>
   <hr class="rule">
 
   <div class="controls">
@@ -414,6 +421,25 @@ function drawLine() {
     + `<div class="chartcap">${caption}</div>`;
 }
 
+function drawStats() {
+  const yrs = Object.keys(DATA);
+  const per = {};
+  yrs.forEach(yr => per[yr] = allStats(yr, state.model));
+  const totKm = yrs.reduce((a,yr) => a + per[yr].reduce((x,s) => x+s.km, 0), 0);
+  const fl26 = per["2026"].reduce((a,s) => a+s.flights, 0);
+  const t26 = per["2026"].reduce((a,s) => a+s.t, 0);
+  const t22 = per["2022"].reduce((a,s) => a+s.t, 0);
+  const ratio = Math.round(t26 / t22 / 10) * 10;
+  const agg = {};
+  yrs.forEach(yr => per[yr].forEach(s => agg[s.team] = (agg[s.team]||0) + s.t));
+  const top = Object.entries(agg).sort((a,b) => b[1]-a[1])[0];
+  $("statband").innerHTML = `
+    <div><div class="sn">${(totKm/1e6).toFixed(1)}M km</div><div class="sc">travelled by national teams across the last four World Cups, about ${Math.round(totKm/40075)} times around the earth</div></div>
+    <div><div class="sn">${fl26}</div><div class="sc">team flights at the 2026 World Cup so far, already the most of any World Cup with eight matches to play</div></div>
+    <div><div class="sn">${ratio}x</div><div class="sc">the team travel emissions of 2026 to date vs all of Qatar 2022, where no team took a single flight</div></div>
+    <div><div class="sn">${top[0]}</div><div class="sc">largest cumulative team travel footprint of any country, 2014 to 2026 (${Math.round(top[1]).toLocaleString()} tCO2e)</div></div>`;
+}
+
 function render() {
   $("badge").style.display = DATA[state.wc].complete ? "none" : "";
   $("badge").textContent = DATA[state.wc].note || "";
@@ -421,7 +447,7 @@ function render() {
     ? "<b>Base-camp returns:</b> the team flies from its base camp to each match city and back again, every match. This is how teams actually operate: the camp holds their training pitch, staff, and security setup. The higher, more realistic count."
     : "<b>Venue to venue:</b> the team moves directly from one match city to the next without returning to camp. A lower-bound count, and the convention ESPN uses for published mileage.";
   $("mapTitle").textContent = `Travel map: ${state.team}, ${DATA[state.wc].name}`;
-  drawMap(); drawSidebar(); drawRanking(); drawLine();
+  drawStats(); drawMap(); drawSidebar(); drawRanking(); drawLine();
 }
 fillTeams();
 render();
