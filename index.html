@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Moving the World Cup</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+  :root { --ink:#171717; --muted:#6e6e78; --bg:#ffffff; --line:#e6e4ec;
+          --air:#7862c9; --bus:#9aa3ad; --hl:#7862c9; --hl-soft:#efeaff; --dim:#e3e1ea; }
+  * { box-sizing:border-box; margin:0; }
+  body { font-family:Georgia,"Times New Roman",serif; color:var(--ink); background:var(--bg); line-height:1.5; }
+  .sans { font-family:-apple-system,"Helvetica Neue",Helvetica,Arial,sans-serif; }
+  .wrap { max-width:1140px; margin:0 auto; padding:44px 22px 70px; }
+  .kicker { font-family:-apple-system,Helvetica,Arial,sans-serif; font-size:11.5px; font-weight:700;
+            letter-spacing:0.14em; text-transform:uppercase; color:var(--hl); margin-bottom:14px; }
+  h1 { font-size:42px; font-weight:700; letter-spacing:-0.5px; line-height:1.12; max-width:840px; }
+  .sub { color:var(--muted); font-size:17px; margin:14px 0 6px; max-width:760px; line-height:1.55; }
+  .rule { border:none; border-top:1px solid var(--line); margin:26px 0; }
+  .controls { display:flex; gap:22px; flex-wrap:wrap; align-items:baseline; margin:0 0 8px;
+              font-family:-apple-system,Helvetica,Arial,sans-serif; }
+  .controls label { font-size:10.5px; color:var(--muted); display:block; letter-spacing:0.1em;
+                    text-transform:uppercase; font-weight:700; margin-bottom:4px; }
+  .controls select { font-family:Georgia,serif; font-size:16px; padding:2px 2px 4px 0; border:none;
+                     border-bottom:2px solid var(--hl); background:transparent; min-width:150px;
+                     color:var(--ink); cursor:pointer; border-radius:0; }
+  .seg { display:inline-flex; gap:6px; }
+  .seg button { border:1px solid #d5d0e4; background:#fff; padding:5px 14px; font-size:12.5px; cursor:pointer;
+                color:var(--muted); font-family:-apple-system,Helvetica,Arial,sans-serif; border-radius:999px;
+                transition:all .15s; }
+  .seg button:hover { border-color:var(--hl); color:var(--hl); }
+  .seg button.on { background:var(--hl); border-color:var(--hl); color:#fff; font-weight:600; }
+  .badge { font-family:-apple-system,Helvetica,Arial,sans-serif; font-size:11px; background:var(--hl-soft);
+           color:var(--hl); border-radius:3px; padding:3px 9px; font-weight:600; align-self:center; }
+  .modelnote { flex-basis:100%; font-size:14px; color:var(--muted); padding-top:6px; font-style:italic; max-width:820px; }
+  .modelnote b { color:var(--ink); font-style:normal; }
+  .band { background:#f7f5fa; margin:26px calc(50% - 50vw) 0; padding:30px calc(50vw - 50%) 34px; }
+  .grid { display:grid; grid-template-columns: 1fr 300px; gap:34px; }
+  @media (max-width:980px){ .grid{ grid-template-columns:1fr; } }
+  .band #map { border-color:#dbd7e6; }
+  .band .side { border-left-color:#dbd7e6; }
+  .card { background:transparent; }
+  .card h2 { font-family:-apple-system,Helvetica,Arial,sans-serif; font-size:11.5px; font-weight:700;
+             letter-spacing:0.12em; text-transform:uppercase; color:var(--muted); padding:0 0 10px; }
+  #map { height:460px; width:100%; border:1px solid var(--line); }
+  .legend { display:flex; gap:18px; padding:10px 2px 0; font-size:12.5px; color:var(--muted); flex-wrap:wrap;
+            font-family:-apple-system,Helvetica,Arial,sans-serif; }
+  .swatch { display:inline-block; width:18px; height:3px; vertical-align:middle; margin-right:5px; }
+  .side { border-left:1px solid var(--line); padding-left:26px; }
+  @media (max-width:980px){ .side{ border-left:none; padding-left:0; } }
+  .side h2 { font-family:Georgia,serif; font-size:21px; font-weight:700; text-transform:none;
+             letter-spacing:0; color:var(--ink); padding:0; }
+  .side .run { color:var(--muted); font-size:13.5px; margin:4px 0 14px; font-style:italic; }
+  .bignum { font-size:46px; font-weight:700; line-height:1; letter-spacing:-1px; color:var(--hl); margin:6px 0 2px; }
+  .bignum-cap { font-family:-apple-system,Helvetica,Arial,sans-serif; font-size:12px; color:var(--muted); margin-bottom:16px; }
+  .stat { display:flex; justify-content:space-between; gap:10px; padding:8px 0; border-bottom:1px solid var(--line);
+          font-size:13.5px; font-family:-apple-system,Helvetica,Arial,sans-serif; }
+  .stat b { font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .stat .sm { color:var(--muted); font-size:11px; display:block; }
+  .equiv { margin-top:16px; font-size:14.5px; line-height:1.5; font-style:italic; color:var(--ink); }
+  .equiv b { color:var(--hl); font-style:normal; }
+  .row2 { display:grid; grid-template-columns:1fr 1fr; gap:44px; margin-top:34px; }
+  @media (max-width:980px){ .row2{ grid-template-columns:1fr; } }
+  .rankctl { display:flex; gap:14px; flex-wrap:nowrap; white-space:nowrap; margin-bottom:10px; }
+  .rankwrap { max-height:480px; overflow-y:auto; padding:4px 2px 8px;
+    -webkit-mask-image:linear-gradient(to bottom, transparent 0, #000 20px, #000 calc(100% - 20px), transparent 100%);
+    mask-image:linear-gradient(to bottom, transparent 0, #000 20px, #000 calc(100% - 20px), transparent 100%); }
+  .rrow { display:grid; grid-template-columns:24px 138px 1fr 62px; gap:8px; align-items:center; padding:4px 0;
+          font-size:12.5px; border-bottom:1px solid #f2f0f7; font-family:-apple-system,Helvetica,Arial,sans-serif; }
+  .rrow .bar { height:9px; background:var(--dim); transition:width .5s; min-width:2px; }
+  .rrow.hl { font-weight:700; }
+  .rrow.hl .bar { background:var(--hl); }
+  .rrow .num { text-align:right; font-variant-numeric:tabular-nums; color:var(--muted); }
+  .rrow .rk { color:#b3b0bf; text-align:right; font-size:11px; }
+  .chartbox { position:relative; height:490px; padding:4px 0 0; }
+  .chartcap { font-family:-apple-system,Helvetica,Arial,sans-serif; font-size:11.5px; color:var(--muted);
+              line-height:1.45; padding-top:6px; max-width:520px; }
+  .foot { color:var(--muted); font-size:12.5px; margin-top:40px; max-width:860px; border-top:1px solid var(--line);
+          padding-top:14px; font-family:-apple-system,Helvetica,Arial,sans-serif; line-height:1.55; }
+  .num-badge { background:var(--ink); color:#fff; border-radius:50%; width:19px; height:19px; display:flex;
+               align-items:center; justify-content:center; font-size:10.5px; font-weight:700; border:2px solid #fff;
+               box-shadow:0 0 3px rgba(0,0,0,.35); font-family:Helvetica,Arial,sans-serif; }
+  .camp-badge { background:var(--hl); color:#fff; border-radius:2px; padding:1px 5px; font-size:9.5px; font-weight:700;
+                border:1px solid #fff; box-shadow:0 0 3px rgba(0,0,0,.35); white-space:nowrap;
+                font-family:Helvetica,Arial,sans-serif; letter-spacing:0.05em; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="kicker">Team travel, 2014 to 2026</div>
+  <h1>Moving the World Cup</h1>
+  <p class="sub">Every flight and bus ride taken by every national team across the last four World Cups, reconstructed from match records and base camps. 2026 group-stage distances validated against ESPN published figures (within 2%); other tournaments built from the same verified coordinates. Emissions use full-aircraft charter attribution.</p>
+  <hr class="rule">
+
+  <div class="controls">
+    <div><label>World Cup</label><select id="selWC"></select></div>
+    <div><label>Team</label><select id="selTeam"></select></div>
+    <div>
+      <label>Itinerary model</label>
+      <div class="seg" id="segModel">
+        <button data-v="star" class="on">Base-camp returns</button>
+        <button data-v="tour">Venue to venue</button>
+      </div>
+    </div>
+    <span class="badge" id="badge" style="display:none"></span>
+    <div class="modelnote" id="modelNote"></div>
+  </div>
+
+  <div class="band">
+  <div class="grid">
+    <div class="card">
+      <h2 id="mapTitle">Travel map</h2>
+      <div id="map"></div>
+      <div class="legend">
+        <span><span class="swatch" style="background:#7862c9"></span>Flight</span>
+        <span><span class="swatch" style="height:0; border-top:3px dashed #8a93a0;"></span>Bus / surface</span>
+        <span><span class="camp-badge" style="position:static">CAMP</span> base camp</span>
+        <span>Numbered pins = match order</span>
+      </div>
+    </div>
+    <div class="card side" id="sidebar"></div>
+  </div>
+  </div>
+
+  <div class="row2">
+    <div class="card">
+      <h2 id="rankTitle">Ranking</h2>
+      <div class="rankctl">
+        <span class="seg" id="segMetric">
+          <button data-v="co2" class="on">tCO2e</button>
+          <button data-v="km">Distance km</button>
+        </span>
+        <span class="seg" id="segScope">
+          <button data-v="one" class="on">This World Cup</button>
+          <button data-v="all">All four combined</button>
+        </span>
+      </div>
+      <div class="rankwrap" id="ranking"></div>
+    </div>
+    <div class="card">
+      <h2 id="lineTitle">Cumulative distance by match</h2>
+      <div class="chartbox" id="lineBox"></div>
+    </div>
+  </div>
+
+  <p class="foot">
+    Method: great-circle distances from base camp and venue coordinates; legs under 250 km GCD treated as bus (road factor 1.25), otherwise narrow-body charter with ICAO distance uplift. Charter emissions: 800 kg LTO fuel + 3.2 kg/km cruise, 3.16 kg CO2 per kg fuel, 1.7x radiative forcing. Per-seat equivalent shown for comparability with FIFA-style accounting (50-person delegation, DEFRA business-class factor). Scope: in-tournament travel only; excludes arrival from home country. 2026 covers matches played to date. Data: FIFA match records via Wikipedia, base camps via FIFA/Wikipedia, validated against ESPN mileage.
+    <br><br>Analysis: Yifan Lu
+  </p>
+</div>
+
+<script>
+const DATA = {"2014":{"name":"2014 Brazil","complete":true,"venues":{"Rio de Janeiro":[-22.9122,-43.2302],"Brasilia":[-15.7835,-47.8992],"Sao Paulo":[-23.5455,-46.4734],"Fortaleza":[-3.8073,-38.5225],"Belo Horizonte":[-19.8658,-43.9708],"Porto Alegre":[-30.0656,-51.2361],"Salvador":[-12.9786,-38.5042],"Recife":[-8.04,-35.0081],"Cuiaba":[-15.6031,-56.1206],"Manaus":[-3.0831,-60.0281],"Natal":[-5.8289,-35.2139],"Curitiba":[-25.4483,-49.2769]},"teams":{"Algeria":{"camp":{"ll":[-23.5017,-47.4581],"city":"Sorocaba"},"matches":[{"d":"2014-06-17","s":"group","c":"Belo Horizonte","o":"Belgium"},{"d":"2014-06-22","s":"group","c":"Porto Alegre","o":"South Korea"},{"d":"2014-06-26","s":"group","c":"Curitiba","o":"Russia"},{"d":"2014-06-30","s":"r16","c":"Porto Alegre","o":"Germany"}]},"Argentina":{"camp":{"ll":[-19.6919,-43.9233],"city":"Vespasiano"},"matches":[{"d":"2014-06-15","s":"group","c":"Rio de Janeiro","o":"Bosnia and Herzegovina"},{"d":"2014-06-21","s":"group","c":"Belo Horizonte","o":"Iran"},{"d":"2014-06-25","s":"group","c":"Porto Alegre","o":"Nigeria"},{"d":"2014-07-01","s":"r16","c":"Sao Paulo","o":"Switzerland"},{"d":"2014-07-05","s":"qf","c":"Brasilia","o":"Belgium"},{"d":"2014-07-09","s":"sf","c":"Sao Paulo","o":"Netherlands"},{"d":"2014-07-13","s":"final","c":"Rio de Janeiro","o":"Germany"}]},"Australia":{"camp":{"ll":[-20.3155,-40.3128],"city":"Vitoria"},"matches":[{"d":"2014-06-13","s":"group","c":"Cuiaba","o":"Chile"},{"d":"2014-06-18","s":"group","c":"Porto Alegre","o":"Netherlands"},{"d":"2014-06-23","s":"group","c":"Curitiba","o":"Spain"}]},"Belgium":{"camp":{"ll":[-23.5228,-46.1883],"city":"Mogi das Cruzes"},"matches":[{"d":"2014-06-17","s":"group","c":"Belo Horizonte","o":"Algeria"},{"d":"2014-06-22","s":"group","c":"Rio de Janeiro","o":"Russia"},{"d":"2014-06-26","s":"group","c":"Sao Paulo","o":"South Korea"},{"d":"2014-07-01","s":"r16","c":"Salvador","o":"United States"},{"d":"2014-07-05","s":"qf","c":"Brasilia","o":"Argentina"}]},"Bosnia and Herzegovina":{"camp":{"ll":[-23.9931,-46.2564],"city":"Guaruja"},"matches":[{"d":"2014-06-15","s":"group","c":"Rio de Janeiro","o":"Argentina"},{"d":"2014-06-21","s":"group","c":"Cuiaba","o":"Nigeria"},{"d":"2014-06-25","s":"group","c":"Salvador","o":"Iran"}]},"Brazil":{"camp":{"ll":[-22.4119,-42.9656],"city":"Teresopolis"},"matches":[{"d":"2014-06-12","s":"group","c":"Sao Paulo","o":"Croatia"},{"d":"2014-06-17","s":"group","c":"Fortaleza","o":"Mexico"},{"d":"2014-06-23","s":"group","c":"Brasilia","o":"Cameroon"},{"d":"2014-06-28","s":"r16","c":"Belo Horizonte","o":"Chile"},{"d":"2014-07-04","s":"qf","c":"Fortaleza","o":"Colombia"},{"d":"2014-07-08","s":"sf","c":"Belo Horizonte","o":"Germany"},{"d":"2014-07-12","s":"third","c":"Brasilia","o":"Netherlands"}]},"Cameroon":{"camp":{"ll":[-20.3155,-40.3128],"city":"Vitoria"},"matches":[{"d":"2014-06-13","s":"group","c":"Natal","o":"Mexico"},{"d":"2014-06-18","s":"group","c":"Manaus","o":"Croatia"},{"d":"2014-06-23","s":"group","c":"Brasilia","o":"Brazil"}]},"Chile":{"camp":{"ll":[-19.9167,-43.9345],"city":"Belo Horizonte"},"matches":[{"d":"2014-06-13","s":"group","c":"Cuiaba","o":"Australia"},{"d":"2014-06-18","s":"group","c":"Rio de Janeiro","o":"Spain"},{"d":"2014-06-23","s":"group","c":"Sao Paulo","o":"Netherlands"},{"d":"2014-06-28","s":"r16","c":"Belo Horizonte","o":"Brazil"}]},"Colombia":{"camp":{"ll":[-23.6039,-46.9189],"city":"Cotia"},"matches":[{"d":"2014-06-14","s":"group","c":"Belo Horizonte","o":"Greece"},{"d":"2014-06-19","s":"group","c":"Brasilia","o":"Ivory Coast"},{"d":"2014-06-24","s":"group","c":"Cuiaba","o":"Japan"},{"d":"2014-06-28","s":"r16","c":"Rio de Janeiro","o":"Uruguay"},{"d":"2014-07-04","s":"qf","c":"Fortaleza","o":"Brazil"}]},"Costa Rica":{"camp":{"ll":[-23.9608,-46.3336],"city":"Santos"},"matches":[{"d":"2014-06-14","s":"group","c":"Fortaleza","o":"Uruguay"},{"d":"2014-06-20","s":"group","c":"Recife","o":"Italy"},{"d":"2014-06-24","s":"group","c":"Belo Horizonte","o":"England"},{"d":"2014-06-29","s":"r16","c":"Recife","o":"Greece"},{"d":"2014-07-05","s":"qf","c":"Salvador","o":"Netherlands"}]},"Croatia":{"camp":{"ll":[-12.5297,-38.2989],"city":"Mata de Sao Joao"},"matches":[{"d":"2014-06-12","s":"group","c":"Sao Paulo","o":"Brazil"},{"d":"2014-06-18","s":"group","c":"Manaus","o":"Cameroon"},{"d":"2014-06-23","s":"group","c":"Recife","o":"Mexico"}]},"Ecuador":{"camp":{"ll":[-30.0811,-51.0233],"city":"Viamao"},"matches":[{"d":"2014-06-15","s":"group","c":"Brasilia","o":"Switzerland"},{"d":"2014-06-20","s":"group","c":"Curitiba","o":"Honduras"},{"d":"2014-06-25","s":"group","c":"Rio de Janeiro","o":"France"}]},"England":{"camp":{"ll":[-22.9068,-43.1729],"city":"Rio de Janeiro"},"matches":[{"d":"2014-06-14","s":"group","c":"Manaus","o":"Italy"},{"d":"2014-06-19","s":"group","c":"Sao Paulo","o":"Uruguay"},{"d":"2014-06-24","s":"group","c":"Belo Horizonte","o":"Costa Rica"}]},"France":{"camp":{"ll":[-21.1775,-47.8103],"city":"Ribeirao Preto"},"matches":[{"d":"2014-06-15","s":"group","c":"Porto Alegre","o":"Honduras"},{"d":"2014-06-20","s":"group","c":"Salvador","o":"Switzerland"},{"d":"2014-06-25","s":"group","c":"Rio de Janeiro","o":"Ecuador"},{"d":"2014-06-30","s":"r16","c":"Brasilia","o":"Nigeria"},{"d":"2014-07-04","s":"qf","c":"Rio de Janeiro","o":"Germany"}]},"Germany":{"camp":{"ll":[-16.2781,-39.0247],"city":"Santa Cruz Cabralia"},"matches":[{"d":"2014-06-16","s":"group","c":"Salvador","o":"Portugal"},{"d":"2014-06-21","s":"group","c":"Fortaleza","o":"Ghana"},{"d":"2014-06-26","s":"group","c":"Recife","o":"United States"},{"d":"2014-06-30","s":"r16","c":"Porto Alegre","o":"Algeria"},{"d":"2014-07-04","s":"qf","c":"Rio de Janeiro","o":"France"},{"d":"2014-07-08","s":"sf","c":"Belo Horizonte","o":"Brazil"},{"d":"2014-07-13","s":"final","c":"Rio de Janeiro","o":"Argentina"}]},"Ghana":{"camp":{"ll":[-9.6658,-35.7353],"city":"Maceio"},"matches":[{"d":"2014-06-16","s":"group","c":"Natal","o":"United States"},{"d":"2014-06-21","s":"group","c":"Fortaleza","o":"Germany"},{"d":"2014-06-26","s":"group","c":"Brasilia","o":"Portugal"}]},"Greece":{"camp":{"ll":[-10.9472,-37.0731],"city":"Aracaju"},"matches":[{"d":"2014-06-14","s":"group","c":"Belo Horizonte","o":"Colombia"},{"d":"2014-06-19","s":"group","c":"Natal","o":"Japan"},{"d":"2014-06-24","s":"group","c":"Fortaleza","o":"Ivory Coast"},{"d":"2014-06-29","s":"r16","c":"Recife","o":"Costa Rica"}]},"Honduras":{"camp":{"ll":[-23.215,-47.5239],"city":"Porto Feliz"},"matches":[{"d":"2014-06-15","s":"group","c":"Porto Alegre","o":"France"},{"d":"2014-06-20","s":"group","c":"Curitiba","o":"Ecuador"},{"d":"2014-06-25","s":"group","c":"Manaus","o":"Switzerland"}]},"Iran":{"camp":{"ll":[-23.4628,-46.5333],"city":"Guarulhos"},"matches":[{"d":"2014-06-16","s":"group","c":"Curitiba","o":"Nigeria"},{"d":"2014-06-21","s":"group","c":"Belo Horizonte","o":"Argentina"},{"d":"2014-06-25","s":"group","c":"Salvador","o":"Bosnia and Herzegovina"}]},"Italy":{"camp":{"ll":[-22.9597,-44.0406],"city":"Mangaratiba"},"matches":[{"d":"2014-06-14","s":"group","c":"Manaus","o":"England"},{"d":"2014-06-20","s":"group","c":"Recife","o":"Costa Rica"},{"d":"2014-06-24","s":"group","c":"Natal","o":"Uruguay"}]},"Ivory Coast":{"camp":{"ll":[-22.4764,-46.6328],"city":"Aguas de Lindoia"},"matches":[{"d":"2014-06-14","s":"group","c":"Recife","o":"Japan"},{"d":"2014-06-19","s":"group","c":"Brasilia","o":"Colombia"},{"d":"2014-06-24","s":"group","c":"Fortaleza","o":"Greece"}]},"Japan":{"camp":{"ll":[-23.2642,-47.2992],"city":"Itu"},"matches":[{"d":"2014-06-14","s":"group","c":"Recife","o":"Ivory Coast"},{"d":"2014-06-19","s":"group","c":"Natal","o":"Greece"},{"d":"2014-06-24","s":"group","c":"Cuiaba","o":"Colombia"}]},"Mexico":{"camp":{"ll":[-23.9608,-46.3336],"city":"Santos"},"matches":[{"d":"2014-06-13","s":"group","c":"Natal","o":"Cameroon"},{"d":"2014-06-17","s":"group","c":"Fortaleza","o":"Brazil"},{"d":"2014-06-23","s":"group","c":"Recife","o":"Croatia"},{"d":"2014-06-29","s":"r16","c":"Fortaleza","o":"Netherlands"}]},"Netherlands":{"camp":{"ll":[-22.9068,-43.1729],"city":"Rio de Janeiro"},"matches":[{"d":"2014-06-13","s":"group","c":"Salvador","o":"Spain"},{"d":"2014-06-18","s":"group","c":"Porto Alegre","o":"Australia"},{"d":"2014-06-23","s":"group","c":"Sao Paulo","o":"Chile"},{"d":"2014-06-29","s":"r16","c":"Fortaleza","o":"Mexico"},{"d":"2014-07-05","s":"qf","c":"Salvador","o":"Costa Rica"},{"d":"2014-07-09","s":"sf","c":"Sao Paulo","o":"Argentina"},{"d":"2014-07-12","s":"third","c":"Brasilia","o":"Brazil"}]},"Nigeria":{"camp":{"ll":[-22.9056,-47.0608],"city":"Campinas"},"matches":[{"d":"2014-06-16","s":"group","c":"Curitiba","o":"Iran"},{"d":"2014-06-21","s":"group","c":"Cuiaba","o":"Bosnia and Herzegovina"},{"d":"2014-06-25","s":"group","c":"Porto Alegre","o":"Argentina"},{"d":"2014-06-30","s":"r16","c":"Brasilia","o":"France"}]},"Portugal":{"camp":{"ll":[-22.9056,-47.0608],"city":"Campinas"},"matches":[{"d":"2014-06-16","s":"group","c":"Salvador","o":"Germany"},{"d":"2014-06-22","s":"group","c":"Manaus","o":"United States"},{"d":"2014-06-26","s":"group","c":"Brasilia","o":"Ghana"}]},"Russia":{"camp":{"ll":[-23.2642,-47.2992],"city":"Itu"},"matches":[{"d":"2014-06-17","s":"group","c":"Cuiaba","o":"South Korea"},{"d":"2014-06-22","s":"group","c":"Rio de Janeiro","o":"Belgium"},{"d":"2014-06-26","s":"group","c":"Curitiba","o":"Algeria"}]},"South Korea":{"camp":{"ll":[-25.5478,-54.5882],"city":"Foz do Iguacu"},"matches":[{"d":"2014-06-17","s":"group","c":"Cuiaba","o":"Russia"},{"d":"2014-06-22","s":"group","c":"Porto Alegre","o":"Algeria"},{"d":"2014-06-26","s":"group","c":"Sao Paulo","o":"Belgium"}]},"Spain":{"camp":{"ll":[-25.4297,-49.2711],"city":"Curitiba"},"matches":[{"d":"2014-06-13","s":"group","c":"Salvador","o":"Netherlands"},{"d":"2014-06-18","s":"group","c":"Rio de Janeiro","o":"Chile"},{"d":"2014-06-23","s":"group","c":"Curitiba","o":"Australia"}]},"Switzerland":{"camp":{"ll":[-16.4497,-39.0647],"city":"Porto Seguro"},"matches":[{"d":"2014-06-15","s":"group","c":"Brasilia","o":"Ecuador"},{"d":"2014-06-20","s":"group","c":"Salvador","o":"France"},{"d":"2014-06-25","s":"group","c":"Manaus","o":"Honduras"},{"d":"2014-07-01","s":"r16","c":"Sao Paulo","o":"Argentina"}]},"United States":{"camp":{"ll":[-23.5505,-46.6333],"city":"Sao Paulo"},"matches":[{"d":"2014-06-16","s":"group","c":"Natal","o":"Ghana"},{"d":"2014-06-22","s":"group","c":"Manaus","o":"Portugal"},{"d":"2014-06-26","s":"group","c":"Recife","o":"Germany"},{"d":"2014-07-01","s":"r16","c":"Salvador","o":"Belgium"}]},"Uruguay":{"camp":{"ll":[-19.4658,-44.2467],"city":"Sete Lagoas"},"matches":[{"d":"2014-06-14","s":"group","c":"Fortaleza","o":"Costa Rica"},{"d":"2014-06-19","s":"group","c":"Sao Paulo","o":"England"},{"d":"2014-06-24","s":"group","c":"Natal","o":"Italy"},{"d":"2014-06-28","s":"r16","c":"Rio de Janeiro","o":"Colombia"}]}}},"2018":{"name":"2018 Russia","complete":true,"venues":{"Moscow-Luzhniki":[55.7158,37.5536],"Moscow-Spartak":[55.8178,37.44],"Saint Petersburg":[59.9728,30.2206],"Sochi":[43.4022,39.9558],"Kazan":[55.8208,49.1606],"Nizhny Novgorod":[56.3372,43.9633],"Samara":[53.2783,50.2381],"Volgograd":[48.7347,44.5494],"Rostov-on-Don":[47.2092,39.7378],"Kaliningrad":[54.6939,20.5336],"Yekaterinburg":[56.8325,60.5731],"Saransk":[54.1811,45.2062]},"teams":{"Argentina":{"camp":{"ll":[55.4258,38.2648],"city":"Bronnitsy"},"matches":[{"d":"2018-06-16","s":"group","c":"Moscow-Spartak","o":"Iceland"},{"d":"2018-06-21","s":"group","c":"Nizhny Novgorod","o":"Croatia"},{"d":"2018-06-26","s":"group","c":"Saint Petersburg","o":"Nigeria"},{"d":"2018-06-30","s":"r16","c":"Kazan","o":"France"}]},"Australia":{"camp":{"ll":[55.7963,49.1088],"city":"Kazan"},"matches":[{"d":"2018-06-16","s":"group","c":"Kazan","o":"France"},{"d":"2018-06-21","s":"group","c":"Samara","o":"Denmark"},{"d":"2018-06-26","s":"group","c":"Sochi","o":"Peru"}]},"Belgium":{"camp":{"ll":[55.8204,37.3302],"city":"Krasnogorsk"},"matches":[{"d":"2018-06-18","s":"group","c":"Sochi","o":"Panama"},{"d":"2018-06-23","s":"group","c":"Moscow-Spartak","o":"Tunisia"},{"d":"2018-06-28","s":"group","c":"Kaliningrad","o":"England"},{"d":"2018-07-02","s":"r16","c":"Rostov-on-Don","o":"Japan"},{"d":"2018-07-06","s":"qf","c":"Kazan","o":"Brazil"},{"d":"2018-07-10","s":"sf","c":"Saint Petersburg","o":"France"},{"d":"2018-07-14","s":"third","c":"Saint Petersburg","o":"England"}]},"Brazil":{"camp":{"ll":[43.6028,39.7342],"city":"Sochi"},"matches":[{"d":"2018-06-17","s":"group","c":"Rostov-on-Don","o":"Switzerland"},{"d":"2018-06-22","s":"group","c":"Saint Petersburg","o":"Costa Rica"},{"d":"2018-06-27","s":"group","c":"Moscow-Spartak","o":"Serbia"},{"d":"2018-07-02","s":"r16","c":"Samara","o":"Mexico"},{"d":"2018-07-06","s":"qf","c":"Kazan","o":"Belgium"}]},"Colombia":{"camp":{"ll":[55.7439,48.9761],"city":"Verkhny Uslon"},"matches":[{"d":"2018-06-19","s":"group","c":"Saransk","o":"Japan"},{"d":"2018-06-24","s":"group","c":"Kazan","o":"Poland"},{"d":"2018-06-28","s":"group","c":"Samara","o":"Senegal"},{"d":"2018-07-03","s":"r16","c":"Moscow-Spartak","o":"England"}]},"Costa Rica":{"camp":{"ll":[59.9391,30.3158],"city":"Saint Petersburg"},"matches":[{"d":"2018-06-17","s":"group","c":"Samara","o":"Serbia"},{"d":"2018-06-22","s":"group","c":"Saint Petersburg","o":"Brazil"},{"d":"2018-06-27","s":"group","c":"Nizhny Novgorod","o":"Switzerland"}]},"Croatia":{"camp":{"ll":[60.2519,29.5964],"city":"Roshchino"},"matches":[{"d":"2018-06-16","s":"group","c":"Kaliningrad","o":"Nigeria"},{"d":"2018-06-21","s":"group","c":"Nizhny Novgorod","o":"Argentina"},{"d":"2018-06-26","s":"group","c":"Rostov-on-Don","o":"Iceland"},{"d":"2018-07-01","s":"r16","c":"Nizhny Novgorod","o":"Denmark"},{"d":"2018-07-07","s":"qf","c":"Sochi","o":"Russia"},{"d":"2018-07-11","s":"sf","c":"Moscow-Luzhniki","o":"England"},{"d":"2018-07-15","s":"final","c":"Moscow-Luzhniki","o":"France"}]},"Denmark":{"camp":{"ll":[44.8945,37.3166],"city":"Anapa"},"matches":[{"d":"2018-06-16","s":"group","c":"Saransk","o":"Peru"},{"d":"2018-06-21","s":"group","c":"Samara","o":"Australia"},{"d":"2018-06-26","s":"group","c":"Moscow-Luzhniki","o":"France"},{"d":"2018-07-01","s":"r16","c":"Nizhny Novgorod","o":"Croatia"}]},"Egypt":{"camp":{"ll":[43.3119,45.6889],"city":"Grozny"},"matches":[{"d":"2018-06-15","s":"group","c":"Yekaterinburg","o":"Uruguay"},{"d":"2018-06-19","s":"group","c":"Saint Petersburg","o":"Russia"},{"d":"2018-06-25","s":"group","c":"Volgograd","o":"Saudi Arabia"}]},"England":{"camp":{"ll":[60.1697,29.85],"city":"Repino"},"matches":[{"d":"2018-06-18","s":"group","c":"Volgograd","o":"Tunisia"},{"d":"2018-06-24","s":"group","c":"Nizhny Novgorod","o":"Panama"},{"d":"2018-06-28","s":"group","c":"Kaliningrad","o":"Belgium"},{"d":"2018-07-03","s":"r16","c":"Moscow-Spartak","o":"Colombia"},{"d":"2018-07-07","s":"qf","c":"Samara","o":"Sweden"},{"d":"2018-07-11","s":"sf","c":"Moscow-Luzhniki","o":"Croatia"},{"d":"2018-07-14","s":"third","c":"Saint Petersburg","o":"Belgium"}]},"France":{"camp":{"ll":[55.9167,36.8667],"city":"Istra"},"matches":[{"d":"2018-06-16","s":"group","c":"Kazan","o":"Australia"},{"d":"2018-06-21","s":"group","c":"Yekaterinburg","o":"Peru"},{"d":"2018-06-26","s":"group","c":"Moscow-Luzhniki","o":"Denmark"},{"d":"2018-06-30","s":"r16","c":"Kazan","o":"Argentina"},{"d":"2018-07-06","s":"qf","c":"Nizhny Novgorod","o":"Uruguay"},{"d":"2018-07-10","s":"sf","c":"Saint Petersburg","o":"Belgium"},{"d":"2018-07-15","s":"final","c":"Moscow-Luzhniki","o":"Croatia"}]},"Germany":{"camp":{"ll":[55.55,37.32],"city":"Vatutinki"},"matches":[{"d":"2018-06-17","s":"group","c":"Moscow-Luzhniki","o":"Mexico"},{"d":"2018-06-23","s":"group","c":"Sochi","o":"Sweden"},{"d":"2018-06-27","s":"group","c":"Kazan","o":"South Korea"}]},"Iceland":{"camp":{"ll":[44.5622,38.0848],"city":"Gelendzhik"},"matches":[{"d":"2018-06-16","s":"group","c":"Moscow-Spartak","o":"Argentina"},{"d":"2018-06-22","s":"group","c":"Volgograd","o":"Nigeria"},{"d":"2018-06-26","s":"group","c":"Rostov-on-Don","o":"Croatia"}]},"Iran":{"camp":{"ll":[55.663,37.343],"city":"Bakovka"},"matches":[{"d":"2018-06-15","s":"group","c":"Saint Petersburg","o":"Morocco"},{"d":"2018-06-20","s":"group","c":"Kazan","o":"Spain"},{"d":"2018-06-25","s":"group","c":"Saransk","o":"Portugal"}]},"Japan":{"camp":{"ll":[55.7963,49.1088],"city":"Kazan"},"matches":[{"d":"2018-06-19","s":"group","c":"Saransk","o":"Colombia"},{"d":"2018-06-24","s":"group","c":"Yekaterinburg","o":"Senegal"},{"d":"2018-06-28","s":"group","c":"Volgograd","o":"Poland"},{"d":"2018-07-02","s":"r16","c":"Rostov-on-Don","o":"Belgium"}]},"Mexico":{"camp":{"ll":[55.897,37.4297],"city":"Khimki"},"matches":[{"d":"2018-06-17","s":"group","c":"Moscow-Luzhniki","o":"Germany"},{"d":"2018-06-23","s":"group","c":"Rostov-on-Don","o":"South Korea"},{"d":"2018-06-27","s":"group","c":"Yekaterinburg","o":"Sweden"},{"d":"2018-07-02","s":"r16","c":"Samara","o":"Brazil"}]},"Morocco":{"camp":{"ll":[51.672,39.1843],"city":"Voronezh"},"matches":[{"d":"2018-06-15","s":"group","c":"Saint Petersburg","o":"Iran"},{"d":"2018-06-20","s":"group","c":"Moscow-Luzhniki","o":"Portugal"},{"d":"2018-06-25","s":"group","c":"Kaliningrad","o":"Spain"}]},"Nigeria":{"camp":{"ll":[44.0486,42.8644],"city":"Yessentuki"},"matches":[{"d":"2018-06-16","s":"group","c":"Kaliningrad","o":"Croatia"},{"d":"2018-06-22","s":"group","c":"Volgograd","o":"Iceland"},{"d":"2018-06-26","s":"group","c":"Saint Petersburg","o":"Argentina"}]},"Panama":{"camp":{"ll":[54.1838,45.1749],"city":"Saransk"},"matches":[{"d":"2018-06-18","s":"group","c":"Sochi","o":"Belgium"},{"d":"2018-06-24","s":"group","c":"Nizhny Novgorod","o":"England"},{"d":"2018-06-28","s":"group","c":"Saransk","o":"Tunisia"}]},"Peru":{"camp":{"ll":[55.7558,37.6173],"city":"Moscow"},"matches":[{"d":"2018-06-16","s":"group","c":"Saransk","o":"Denmark"},{"d":"2018-06-21","s":"group","c":"Yekaterinburg","o":"France"},{"d":"2018-06-26","s":"group","c":"Sochi","o":"Australia"}]},"Poland":{"camp":{"ll":[43.6028,39.7342],"city":"Sochi"},"matches":[{"d":"2018-06-19","s":"group","c":"Moscow-Spartak","o":"Senegal"},{"d":"2018-06-24","s":"group","c":"Kazan","o":"Colombia"},{"d":"2018-06-28","s":"group","c":"Volgograd","o":"Japan"}]},"Portugal":{"camp":{"ll":[55.567,38.2304],"city":"Ramenskoye"},"matches":[{"d":"2018-06-15","s":"group","c":"Sochi","o":"Spain"},{"d":"2018-06-20","s":"group","c":"Moscow-Luzhniki","o":"Morocco"},{"d":"2018-06-25","s":"group","c":"Saransk","o":"Iran"},{"d":"2018-06-30","s":"r16","c":"Sochi","o":"Uruguay"}]},"Russia":{"camp":{"ll":[55.897,37.4297],"city":"Khimki"},"matches":[{"d":"2018-06-14","s":"group","c":"Moscow-Luzhniki","o":"Saudi Arabia"},{"d":"2018-06-19","s":"group","c":"Saint Petersburg","o":"Egypt"},{"d":"2018-06-25","s":"group","c":"Samara","o":"Uruguay"},{"d":"2018-07-01","s":"r16","c":"Moscow-Luzhniki","o":"Spain"},{"d":"2018-07-07","s":"qf","c":"Sochi","o":"Croatia"}]},"Saudi Arabia":{"camp":{"ll":[59.9391,30.3158],"city":"Saint Petersburg"},"matches":[{"d":"2018-06-14","s":"group","c":"Moscow-Luzhniki","o":"Russia"},{"d":"2018-06-20","s":"group","c":"Rostov-on-Don","o":"Uruguay"},{"d":"2018-06-25","s":"group","c":"Volgograd","o":"Egypt"}]},"Senegal":{"camp":{"ll":[54.5293,36.2754],"city":"Kaluga"},"matches":[{"d":"2018-06-19","s":"group","c":"Moscow-Spartak","o":"Poland"},{"d":"2018-06-24","s":"group","c":"Yekaterinburg","o":"Japan"},{"d":"2018-06-28","s":"group","c":"Samara","o":"Colombia"}]},"Serbia":{"camp":{"ll":[54.9439,20.1516],"city":"Svetlogorsk"},"matches":[{"d":"2018-06-17","s":"group","c":"Samara","o":"Costa Rica"},{"d":"2018-06-22","s":"group","c":"Kaliningrad","o":"Switzerland"},{"d":"2018-06-27","s":"group","c":"Moscow-Spartak","o":"Brazil"}]},"South Korea":{"camp":{"ll":[59.9391,30.3158],"city":"Saint Petersburg"},"matches":[{"d":"2018-06-18","s":"group","c":"Nizhny Novgorod","o":"Sweden"},{"d":"2018-06-23","s":"group","c":"Rostov-on-Don","o":"Mexico"},{"d":"2018-06-27","s":"group","c":"Kazan","o":"Germany"}]},"Spain":{"camp":{"ll":[45.0355,38.9753],"city":"Krasnodar"},"matches":[{"d":"2018-06-15","s":"group","c":"Sochi","o":"Portugal"},{"d":"2018-06-20","s":"group","c":"Kazan","o":"Iran"},{"d":"2018-06-25","s":"group","c":"Kaliningrad","o":"Morocco"},{"d":"2018-07-01","s":"r16","c":"Moscow-Luzhniki","o":"Russia"}]},"Sweden":{"camp":{"ll":[44.5622,38.0848],"city":"Gelendzhik"},"matches":[{"d":"2018-06-18","s":"group","c":"Nizhny Novgorod","o":"South Korea"},{"d":"2018-06-23","s":"group","c":"Sochi","o":"Germany"},{"d":"2018-06-27","s":"group","c":"Yekaterinburg","o":"Mexico"},{"d":"2018-07-03","s":"r16","c":"Saint Petersburg","o":"Switzerland"},{"d":"2018-07-07","s":"qf","c":"Samara","o":"England"}]},"Switzerland":{"camp":{"ll":[53.5303,49.3461],"city":"Tolyatti"},"matches":[{"d":"2018-06-17","s":"group","c":"Rostov-on-Don","o":"Brazil"},{"d":"2018-06-22","s":"group","c":"Kaliningrad","o":"Serbia"},{"d":"2018-06-27","s":"group","c":"Nizhny Novgorod","o":"Costa Rica"},{"d":"2018-07-03","s":"r16","c":"Saint Petersburg","o":"Sweden"}]},"Tunisia":{"camp":{"ll":[55.5236,37.0517],"city":"Pervomayskoye"},"matches":[{"d":"2018-06-18","s":"group","c":"Volgograd","o":"England"},{"d":"2018-06-23","s":"group","c":"Moscow-Spartak","o":"Belgium"},{"d":"2018-06-28","s":"group","c":"Saransk","o":"Panama"}]},"Uruguay":{"camp":{"ll":[56.3568,44.0665],"city":"Bor"},"matches":[{"d":"2018-06-15","s":"group","c":"Yekaterinburg","o":"Egypt"},{"d":"2018-06-20","s":"group","c":"Rostov-on-Don","o":"Saudi Arabia"},{"d":"2018-06-25","s":"group","c":"Samara","o":"Russia"},{"d":"2018-06-30","s":"r16","c":"Sochi","o":"Portugal"},{"d":"2018-07-06","s":"qf","c":"Nizhny Novgorod","o":"France"}]}}},"2022":{"name":"2022 Qatar","complete":true,"venues":{"Lusail":[25.42,51.49],"Al Khor":[25.6519,51.4875],"Doha-974":[25.2897,51.5653],"Doha-AlThumama":[25.2325,51.5317],"Al Rayyan-Ahmad":[25.3297,51.3414],"Al Rayyan-Education":[25.3111,51.4247],"Al Wakrah":[25.1583,51.5714],"Doha-Khalifa":[25.2636,51.4483]},"teams":{"Argentina":{"camp":{"ll":[25.375,51.49],"city":"Doha"},"matches":[{"d":"2022-11-22","s":"group","c":"Lusail","o":"Saudi Arabia"},{"d":"2022-11-26","s":"group","c":"Lusail","o":"Mexico"},{"d":"2022-11-30","s":"group","c":"Doha-974","o":"Poland"},{"d":"2022-12-03","s":"r16","c":"Al Rayyan-Ahmad","o":"Australia"},{"d":"2022-12-09","s":"qf","c":"Lusail","o":"Netherlands"},{"d":"2022-12-13","s":"sf","c":"Lusail","o":"Croatia"},{"d":"2022-12-18","s":"final","c":"Lusail","o":"France"}]},"Australia":{"camp":{"ll":[25.262,51.441],"city":"Doha"},"matches":[{"d":"2022-11-22","s":"group","c":"Al Wakrah","o":"France"},{"d":"2022-11-26","s":"group","c":"Al Wakrah","o":"Tunisia"},{"d":"2022-11-30","s":"group","c":"Al Wakrah","o":"Denmark"},{"d":"2022-12-03","s":"r16","c":"Al Rayyan-Ahmad","o":"Argentina"}]},"Belgium":{"camp":{"ll":[24.74,50.82],"city":"Salwa Beach"},"matches":[{"d":"2022-11-23","s":"group","c":"Al Rayyan-Ahmad","o":"Canada"},{"d":"2022-11-27","s":"group","c":"Doha-AlThumama","o":"Morocco"},{"d":"2022-12-01","s":"group","c":"Al Rayyan-Ahmad","o":"Croatia"}]},"Brazil":{"camp":{"ll":[25.25,51.508],"city":"Doha"},"matches":[{"d":"2022-11-24","s":"group","c":"Lusail","o":"Serbia"},{"d":"2022-11-28","s":"group","c":"Doha-974","o":"Switzerland"},{"d":"2022-12-02","s":"group","c":"Lusail","o":"Cameroon"},{"d":"2022-12-05","s":"r16","c":"Doha-974","o":"South Korea"},{"d":"2022-12-09","s":"qf","c":"Al Rayyan-Education","o":"Croatia"}]},"Cameroon":{"camp":{"ll":[25.283,51.523],"city":"Doha"},"matches":[{"d":"2022-11-24","s":"group","c":"Al Wakrah","o":"Switzerland"},{"d":"2022-11-28","s":"group","c":"Al Wakrah","o":"Serbia"},{"d":"2022-12-02","s":"group","c":"Lusail","o":"Brazil"}]},"Canada":{"camp":{"ll":[25.376,51.529],"city":"Lusail"},"matches":[{"d":"2022-11-23","s":"group","c":"Al Rayyan-Ahmad","o":"Belgium"},{"d":"2022-11-27","s":"group","c":"Doha-Khalifa","o":"Croatia"},{"d":"2022-12-01","s":"group","c":"Doha-AlThumama","o":"Morocco"}]},"Costa Rica":{"camp":{"ll":[25.226,51.47],"city":"Doha"},"matches":[{"d":"2022-11-23","s":"group","c":"Doha-AlThumama","o":"Spain"},{"d":"2022-11-27","s":"group","c":"Al Rayyan-Ahmad","o":"Japan"},{"d":"2022-12-01","s":"group","c":"Al Khor","o":"Germany"}]},"Croatia":{"camp":{"ll":[25.335,51.527],"city":"Doha"},"matches":[{"d":"2022-11-23","s":"group","c":"Al Khor","o":"Morocco"},{"d":"2022-11-27","s":"group","c":"Doha-Khalifa","o":"Canada"},{"d":"2022-12-01","s":"group","c":"Al Rayyan-Ahmad","o":"Belgium"},{"d":"2022-12-05","s":"r16","c":"Al Wakrah","o":"Japan"},{"d":"2022-12-09","s":"qf","c":"Al Rayyan-Education","o":"Brazil"},{"d":"2022-12-13","s":"sf","c":"Lusail","o":"Argentina"},{"d":"2022-12-17","s":"third","c":"Doha-Khalifa","o":"Morocco"}]},"Denmark":{"camp":{"ll":[25.204,51.418],"city":"Doha"},"matches":[{"d":"2022-11-22","s":"group","c":"Al Rayyan-Education","o":"Tunisia"},{"d":"2022-11-26","s":"group","c":"Doha-974","o":"France"},{"d":"2022-11-30","s":"group","c":"Al Wakrah","o":"Australia"}]},"Ecuador":{"camp":{"ll":[25.262,51.553],"city":"Doha"},"matches":[{"d":"2022-11-20","s":"group","c":"Al Khor","o":"Qatar"},{"d":"2022-11-25","s":"group","c":"Doha-Khalifa","o":"Netherlands"},{"d":"2022-11-29","s":"group","c":"Doha-Khalifa","o":"Senegal"}]},"England":{"camp":{"ll":[25.171,51.607],"city":"Al Wakrah"},"matches":[{"d":"2022-11-21","s":"group","c":"Doha-Khalifa","o":"Iran"},{"d":"2022-11-25","s":"group","c":"Al Khor","o":"United States"},{"d":"2022-11-29","s":"group","c":"Al Rayyan-Ahmad","o":"Wales"},{"d":"2022-12-04","s":"r16","c":"Al Khor","o":"Senegal"},{"d":"2022-12-10","s":"qf","c":"Al Khor","o":"France"}]},"France":{"camp":{"ll":[25.302,51.472],"city":"Doha"},"matches":[{"d":"2022-11-22","s":"group","c":"Al Wakrah","o":"Australia"},{"d":"2022-11-26","s":"group","c":"Doha-974","o":"Denmark"},{"d":"2022-11-30","s":"group","c":"Al Rayyan-Education","o":"Tunisia"},{"d":"2022-12-04","s":"r16","c":"Doha-AlThumama","o":"Poland"},{"d":"2022-12-10","s":"qf","c":"Al Khor","o":"England"},{"d":"2022-12-14","s":"sf","c":"Al Khor","o":"Morocco"},{"d":"2022-12-18","s":"final","c":"Lusail","o":"Argentina"}]},"Germany":{"camp":{"ll":[26.08,51.2],"city":"Al Ruwais"},"matches":[{"d":"2022-11-23","s":"group","c":"Doha-Khalifa","o":"Japan"},{"d":"2022-11-27","s":"group","c":"Al Khor","o":"Spain"},{"d":"2022-12-01","s":"group","c":"Al Khor","o":"Costa Rica"}]},"Ghana":{"camp":{"ll":[25.278,51.498],"city":"Doha"},"matches":[{"d":"2022-11-24","s":"group","c":"Doha-974","o":"Portugal"},{"d":"2022-11-28","s":"group","c":"Al Rayyan-Education","o":"South Korea"},{"d":"2022-12-02","s":"group","c":"Al Wakrah","o":"Uruguay"}]},"Iran":{"camp":{"ll":[25.325,51.341],"city":"Al Rayyan"},"matches":[{"d":"2022-11-21","s":"group","c":"Doha-Khalifa","o":"England"},{"d":"2022-11-25","s":"group","c":"Al Rayyan-Ahmad","o":"Wales"},{"d":"2022-11-29","s":"group","c":"Doha-AlThumama","o":"United States"}]},"Japan":{"camp":{"ll":[25.263,51.52],"city":"Doha"},"matches":[{"d":"2022-11-23","s":"group","c":"Doha-Khalifa","o":"Germany"},{"d":"2022-11-27","s":"group","c":"Al Rayyan-Ahmad","o":"Costa Rica"},{"d":"2022-12-01","s":"group","c":"Doha-Khalifa","o":"Spain"},{"d":"2022-12-05","s":"r16","c":"Al Wakrah","o":"Croatia"}]},"Mexico":{"camp":{"ll":[25.572,51.484],"city":"Simaisma"},"matches":[{"d":"2022-11-22","s":"group","c":"Doha-974","o":"Poland"},{"d":"2022-11-26","s":"group","c":"Lusail","o":"Argentina"},{"d":"2022-11-30","s":"group","c":"Lusail","o":"Saudi Arabia"}]},"Morocco":{"camp":{"ll":[25.325,51.528],"city":"Doha"},"matches":[{"d":"2022-11-23","s":"group","c":"Al Khor","o":"Croatia"},{"d":"2022-11-27","s":"group","c":"Doha-AlThumama","o":"Belgium"},{"d":"2022-12-01","s":"group","c":"Doha-AlThumama","o":"Canada"},{"d":"2022-12-06","s":"r16","c":"Al Rayyan-Education","o":"Spain"},{"d":"2022-12-10","s":"qf","c":"Doha-AlThumama","o":"Portugal"},{"d":"2022-12-14","s":"sf","c":"Al Khor","o":"France"},{"d":"2022-12-17","s":"third","c":"Doha-Khalifa","o":"Croatia"}]},"Netherlands":{"camp":{"ll":[25.339,51.529],"city":"Doha"},"matches":[{"d":"2022-11-21","s":"group","c":"Doha-AlThumama","o":"Senegal"},{"d":"2022-11-25","s":"group","c":"Doha-Khalifa","o":"Ecuador"},{"d":"2022-11-29","s":"group","c":"Al Khor","o":"Qatar"},{"d":"2022-12-03","s":"r16","c":"Doha-Khalifa","o":"United States"},{"d":"2022-12-09","s":"qf","c":"Lusail","o":"Argentina"}]},"Poland":{"camp":{"ll":[25.365,51.482],"city":"Doha"},"matches":[{"d":"2022-11-22","s":"group","c":"Doha-974","o":"Mexico"},{"d":"2022-11-26","s":"group","c":"Al Rayyan-Education","o":"Saudi Arabia"},{"d":"2022-11-30","s":"group","c":"Doha-974","o":"Argentina"},{"d":"2022-12-04","s":"r16","c":"Doha-AlThumama","o":"France"}]},"Portugal":{"camp":{"ll":[25.41,51.18],"city":"Al Shahaniya"},"matches":[{"d":"2022-11-24","s":"group","c":"Doha-974","o":"Ghana"},{"d":"2022-11-28","s":"group","c":"Lusail","o":"Uruguay"},{"d":"2022-12-02","s":"group","c":"Al Rayyan-Education","o":"South Korea"},{"d":"2022-12-06","s":"r16","c":"Lusail","o":"Switzerland"},{"d":"2022-12-10","s":"qf","c":"Doha-AlThumama","o":"Morocco"}]},"Qatar":{"camp":{"ll":[25.259,51.444],"city":"Doha"},"matches":[{"d":"2022-11-20","s":"group","c":"Al Khor","o":"Ecuador"},{"d":"2022-11-25","s":"group","c":"Doha-AlThumama","o":"Senegal"},{"d":"2022-11-29","s":"group","c":"Al Khor","o":"Netherlands"}]},"Saudi Arabia":{"camp":{"ll":[24.94,51.55],"city":"Mesaieed"},"matches":[{"d":"2022-11-22","s":"group","c":"Lusail","o":"Argentina"},{"d":"2022-11-26","s":"group","c":"Al Rayyan-Education","o":"Poland"},{"d":"2022-11-30","s":"group","c":"Lusail","o":"Mexico"}]},"Senegal":{"camp":{"ll":[25.365,51.48],"city":"Doha"},"matches":[{"d":"2022-11-21","s":"group","c":"Doha-AlThumama","o":"Netherlands"},{"d":"2022-11-25","s":"group","c":"Doha-AlThumama","o":"Qatar"},{"d":"2022-11-29","s":"group","c":"Doha-Khalifa","o":"Ecuador"},{"d":"2022-12-04","s":"r16","c":"Al Khor","o":"England"}]},"Serbia":{"camp":{"ll":[25.293,51.556],"city":"Doha"},"matches":[{"d":"2022-11-24","s":"group","c":"Lusail","o":"Brazil"},{"d":"2022-11-28","s":"group","c":"Al Wakrah","o":"Cameroon"},{"d":"2022-12-02","s":"group","c":"Doha-974","o":"Switzerland"}]},"South Korea":{"camp":{"ll":[25.328,51.531],"city":"Doha"},"matches":[{"d":"2022-11-24","s":"group","c":"Al Rayyan-Education","o":"Uruguay"},{"d":"2022-11-28","s":"group","c":"Al Rayyan-Education","o":"Ghana"},{"d":"2022-12-02","s":"group","c":"Al Rayyan-Education","o":"Portugal"},{"d":"2022-12-05","s":"r16","c":"Doha-974","o":"Brazil"}]},"Spain":{"camp":{"ll":[25.375,51.49],"city":"Doha"},"matches":[{"d":"2022-11-23","s":"group","c":"Doha-AlThumama","o":"Costa Rica"},{"d":"2022-11-27","s":"group","c":"Al Khor","o":"Germany"},{"d":"2022-12-01","s":"group","c":"Doha-Khalifa","o":"Japan"},{"d":"2022-12-06","s":"r16","c":"Al Rayyan-Education","o":"Morocco"}]},"Switzerland":{"camp":{"ll":[25.393,51.52],"city":"Lusail"},"matches":[{"d":"2022-11-24","s":"group","c":"Al Wakrah","o":"Cameroon"},{"d":"2022-11-28","s":"group","c":"Doha-974","o":"Brazil"},{"d":"2022-12-02","s":"group","c":"Doha-974","o":"Serbia"},{"d":"2022-12-06","s":"r16","c":"Lusail","o":"Portugal"}]},"Tunisia":{"camp":{"ll":[25.332,51.531],"city":"Doha"},"matches":[{"d":"2022-11-22","s":"group","c":"Al Rayyan-Education","o":"Denmark"},{"d":"2022-11-26","s":"group","c":"Al Wakrah","o":"Australia"},{"d":"2022-11-30","s":"group","c":"Al Rayyan-Education","o":"France"}]},"United States":{"camp":{"ll":[25.372,51.556],"city":"Doha"},"matches":[{"d":"2022-11-21","s":"group","c":"Al Rayyan-Ahmad","o":"Wales"},{"d":"2022-11-25","s":"group","c":"Al Khor","o":"England"},{"d":"2022-11-29","s":"group","c":"Doha-AlThumama","o":"Iran"},{"d":"2022-12-03","s":"r16","c":"Doha-Khalifa","o":"Netherlands"}]},"Uruguay":{"camp":{"ll":[25.324,51.528],"city":"Doha"},"matches":[{"d":"2022-11-24","s":"group","c":"Al Rayyan-Education","o":"South Korea"},{"d":"2022-11-28","s":"group","c":"Lusail","o":"Portugal"},{"d":"2022-12-02","s":"group","c":"Al Wakrah","o":"Ghana"}]},"Wales":{"camp":{"ll":[25.327,51.532],"city":"Doha"},"matches":[{"d":"2022-11-21","s":"group","c":"Al Rayyan-Ahmad","o":"United States"},{"d":"2022-11-25","s":"group","c":"Al Rayyan-Ahmad","o":"Iran"},{"d":"2022-11-29","s":"group","c":"Al Rayyan-Ahmad","o":"England"}]}}},"2026":{"name":"2026 US/Canada/Mexico","complete":false,"note":"Through quarterfinal qualification (matches played to Jul 7, 2026)","venues":{"Atlanta":[33.7554,-84.401],"Boston":[42.0909,-71.2643],"Dallas":[32.7473,-97.0945],"Guadalajara":[20.6817,-103.4625],"Houston":[29.6847,-95.4107],"Kansas City":[39.0489,-94.4839],"Los Angeles":[33.9535,-118.3392],"Mexico City":[19.3029,-99.1505],"Miami":[25.958,-80.2389],"Monterrey":[25.669,-100.2444],"New York/New Jersey":[40.8135,-74.0745],"Philadelphia":[39.9008,-75.1675],"San Francisco Bay Area":[37.4032,-121.9698],"Seattle":[47.5952,-122.3316],"Toronto":[43.6332,-79.4186],"Vancouver":[49.2768,-123.1119]},"teams":{"Algeria":{"camp":{"ll":[38.9717,-95.2353],"city":"Lawrence KS"},"matches":[{"d":"2026-06-16","s":"group","c":"Kansas City","o":"Argentina"},{"d":"2026-06-22","s":"group","c":"San Francisco Bay Area","o":"Jordan"},{"d":"2026-06-27","s":"group","c":"Kansas City","o":"Austria"},{"d":"2026-07-02","s":"r32","c":"Vancouver","o":"Switzerland"}]},"Argentina":{"camp":{"ll":[39.0997,-94.5786],"city":"Kansas City MO"},"matches":[{"d":"2026-06-16","s":"group","c":"Kansas City","o":"Algeria"},{"d":"2026-06-22","s":"group","c":"Dallas","o":"Austria"},{"d":"2026-06-27","s":"group","c":"Dallas","o":"Jordan"},{"d":"2026-07-03","s":"r32","c":"Miami","o":"Cape Verde"},{"d":"2026-07-07","s":"r16","c":"Atlanta","o":"Egypt"}]},"Australia":{"camp":{"ll":[37.8715,-122.273],"city":"Berkeley CA"},"matches":[{"d":"2026-06-13","s":"group","c":"Vancouver","o":"Turkey"},{"d":"2026-06-19","s":"group","c":"Seattle","o":"United States"},{"d":"2026-06-25","s":"group","c":"San Francisco Bay Area","o":"Paraguay"},{"d":"2026-07-03","s":"r32","c":"Dallas","o":"Egypt"}]},"Austria":{"camp":{"ll":[34.4358,-119.8276],"city":"Goleta CA"},"matches":[{"d":"2026-06-16","s":"group","c":"San Francisco Bay Area","o":"Jordan"},{"d":"2026-06-22","s":"group","c":"Dallas","o":"Argentina"},{"d":"2026-06-27","s":"group","c":"Kansas City","o":"Algeria"},{"d":"2026-07-02","s":"r32","c":"Los Angeles","o":"Spain"}]},"Belgium":{"camp":{"ll":[47.4829,-122.2171],"city":"Renton WA"},"matches":[{"d":"2026-06-15","s":"group","c":"Seattle","o":"Egypt"},{"d":"2026-06-21","s":"group","c":"Los Angeles","o":"Iran"},{"d":"2026-06-26","s":"group","c":"Vancouver","o":"New Zealand"},{"d":"2026-07-01","s":"r32","c":"Seattle","o":"Senegal"},{"d":"2026-07-06","s":"r16","c":"Seattle","o":"United States"}]},"Bosnia and Herzegovina":{"camp":{"ll":[40.7608,-111.891],"city":"Salt Lake City UT"},"matches":[{"d":"2026-06-12","s":"group","c":"Toronto","o":"Canada"},{"d":"2026-06-18","s":"group","c":"Los Angeles","o":"Switzerland"},{"d":"2026-06-24","s":"group","c":"Seattle","o":"Qatar"},{"d":"2026-07-01","s":"r32","c":"San Francisco Bay Area","o":"United States"}]},"Brazil":{"camp":{"ll":[40.7062,-74.5495],"city":"Basking Ridge NJ"},"matches":[{"d":"2026-06-13","s":"group","c":"New York/New Jersey","o":"Morocco"},{"d":"2026-06-19","s":"group","c":"Philadelphia","o":"Haiti"},{"d":"2026-06-24","s":"group","c":"Miami","o":"Scotland"},{"d":"2026-06-29","s":"r32","c":"Houston","o":"Japan"},{"d":"2026-07-05","s":"r16","c":"New York/New Jersey","o":"Norway"}]},"Canada":{"camp":{"ll":[49.2827,-123.1207],"city":"Vancouver BC"},"matches":[{"d":"2026-06-12","s":"group","c":"Toronto","o":"Bosnia and Herzegovina"},{"d":"2026-06-18","s":"group","c":"Vancouver","o":"Qatar"},{"d":"2026-06-24","s":"group","c":"Vancouver","o":"Switzerland"},{"d":"2026-06-28","s":"r32","c":"Los Angeles","o":"South Africa"},{"d":"2026-07-04","s":"r16","c":"Houston","o":"Morocco"}]},"Cape Verde":{"camp":{"ll":[27.9506,-82.4572],"city":"Tampa FL"},"matches":[{"d":"2026-06-15","s":"group","c":"Atlanta","o":"Spain"},{"d":"2026-06-21","s":"group","c":"Miami","o":"Uruguay"},{"d":"2026-06-26","s":"group","c":"Houston","o":"Saudi Arabia"},{"d":"2026-07-03","s":"r32","c":"Miami","o":"Argentina"}]},"Colombia":{"camp":{"ll":[20.6767,-103.3475],"city":"Guadalajara JAL"},"matches":[{"d":"2026-06-17","s":"group","c":"Mexico City","o":"Uzbekistan"},{"d":"2026-06-23","s":"group","c":"Guadalajara","o":"DR Congo"},{"d":"2026-06-27","s":"group","c":"Miami","o":"Portugal"},{"d":"2026-07-03","s":"r32","c":"Kansas City","o":"Ghana"},{"d":"2026-07-07","s":"r16","c":"Vancouver","o":"Switzerland"}]},"Croatia":{"camp":{"ll":[38.8048,-77.0469],"city":"Alexandria VA"},"matches":[{"d":"2026-06-17","s":"group","c":"Dallas","o":"England"},{"d":"2026-06-23","s":"group","c":"Toronto","o":"Panama"},{"d":"2026-06-27","s":"group","c":"Philadelphia","o":"Ghana"},{"d":"2026-07-02","s":"r32","c":"Toronto","o":"Portugal"}]},"Curacao":{"camp":{"ll":[26.3683,-80.1289],"city":"Boca Raton FL"},"matches":[{"d":"2026-06-14","s":"group","c":"Houston","o":"Germany"},{"d":"2026-06-20","s":"group","c":"Kansas City","o":"Ecuador"},{"d":"2026-06-25","s":"group","c":"Philadelphia","o":"Ivory Coast"}]},"Czech Republic":{"camp":{"ll":[32.7357,-97.1081],"city":"Arlington TX"},"matches":[{"d":"2026-06-11","s":"group","c":"Guadalajara","o":"South Korea"},{"d":"2026-06-18","s":"group","c":"Atlanta","o":"South Africa"},{"d":"2026-06-24","s":"group","c":"Mexico City","o":"Mexico"}]},"DR Congo":{"camp":{"ll":[29.7604,-95.3698],"city":"Houston TX"},"matches":[{"d":"2026-06-17","s":"group","c":"Houston","o":"Portugal"},{"d":"2026-06-23","s":"group","c":"Guadalajara","o":"Colombia"},{"d":"2026-06-27","s":"group","c":"Atlanta","o":"Uzbekistan"},{"d":"2026-07-01","s":"r32","c":"Atlanta","o":"England"}]},"Ecuador":{"camp":{"ll":[39.9612,-82.9988],"city":"Columbus OH"},"matches":[{"d":"2026-06-14","s":"group","c":"Philadelphia","o":"Ivory Coast"},{"d":"2026-06-20","s":"group","c":"Kansas City","o":"Curacao"},{"d":"2026-06-25","s":"group","c":"New York/New Jersey","o":"Germany"},{"d":"2026-06-30","s":"r32","c":"Mexico City","o":"Mexico"}]},"Egypt":{"camp":{"ll":[47.6588,-117.426],"city":"Spokane WA"},"matches":[{"d":"2026-06-15","s":"group","c":"Seattle","o":"Belgium"},{"d":"2026-06-21","s":"group","c":"Vancouver","o":"New Zealand"},{"d":"2026-06-26","s":"group","c":"Seattle","o":"Iran"},{"d":"2026-07-03","s":"r32","c":"Dallas","o":"Australia"},{"d":"2026-07-07","s":"r16","c":"Atlanta","o":"Argentina"}]},"England":{"camp":{"ll":[38.9917,-94.6336],"city":"Prairie Village KS"},"matches":[{"d":"2026-06-17","s":"group","c":"Dallas","o":"Croatia"},{"d":"2026-06-23","s":"group","c":"Boston","o":"Ghana"},{"d":"2026-06-27","s":"group","c":"New York/New Jersey","o":"Panama"},{"d":"2026-07-01","s":"r32","c":"Atlanta","o":"DR Congo"},{"d":"2026-07-05","s":"r16","c":"Mexico City","o":"Mexico"}]},"France":{"camp":{"ll":[42.3601,-71.0589],"city":"Boston MA"},"matches":[{"d":"2026-06-16","s":"group","c":"New York/New Jersey","o":"Senegal"},{"d":"2026-06-22","s":"group","c":"Philadelphia","o":"Iraq"},{"d":"2026-06-26","s":"group","c":"Boston","o":"Norway"},{"d":"2026-06-30","s":"r32","c":"New York/New Jersey","o":"Sweden"},{"d":"2026-07-04","s":"r16","c":"Philadelphia","o":"Paraguay"}]},"Germany":{"camp":{"ll":[36.0999,-80.2442],"city":"Winston-Salem NC"},"matches":[{"d":"2026-06-14","s":"group","c":"Houston","o":"Curacao"},{"d":"2026-06-20","s":"group","c":"Toronto","o":"Ivory Coast"},{"d":"2026-06-25","s":"group","c":"New York/New Jersey","o":"Ecuador"},{"d":"2026-06-29","s":"r32","c":"Boston","o":"Paraguay"}]},"Ghana":{"camp":{"ll":[41.824,-71.4128],"city":"Providence RI"},"matches":[{"d":"2026-06-17","s":"group","c":"Toronto","o":"Panama"},{"d":"2026-06-23","s":"group","c":"Boston","o":"England"},{"d":"2026-06-27","s":"group","c":"Philadelphia","o":"Croatia"},{"d":"2026-07-03","s":"r32","c":"Kansas City","o":"Colombia"}]},"Haiti":{"camp":{"ll":[39.3643,-74.4229],"city":"Atlantic City NJ"},"matches":[{"d":"2026-06-13","s":"group","c":"Boston","o":"Scotland"},{"d":"2026-06-19","s":"group","c":"Philadelphia","o":"Brazil"},{"d":"2026-06-24","s":"group","c":"Atlanta","o":"Morocco"}]},"Iran":{"camp":{"ll":[32.5149,-117.0382],"city":"Tijuana BC"},"matches":[{"d":"2026-06-15","s":"group","c":"Los Angeles","o":"New Zealand"},{"d":"2026-06-21","s":"group","c":"Los Angeles","o":"Belgium"},{"d":"2026-06-26","s":"group","c":"Seattle","o":"Egypt"}]},"Iraq":{"camp":{"ll":[37.7962,-80.2973],"city":"White Sulphur Springs WV"},"matches":[{"d":"2026-06-16","s":"group","c":"Boston","o":"Norway"},{"d":"2026-06-22","s":"group","c":"Philadelphia","o":"France"},{"d":"2026-06-26","s":"group","c":"Toronto","o":"Senegal"}]},"Ivory Coast":{"camp":{"ll":[39.7391,-75.5398],"city":"Wilmington DE"},"matches":[{"d":"2026-06-14","s":"group","c":"Philadelphia","o":"Ecuador"},{"d":"2026-06-20","s":"group","c":"Toronto","o":"Germany"},{"d":"2026-06-25","s":"group","c":"Philadelphia","o":"Curacao"},{"d":"2026-06-30","s":"r32","c":"Dallas","o":"Norway"}]},"Japan":{"camp":{"ll":[36.1627,-86.7816],"city":"Nashville TN"},"matches":[{"d":"2026-06-14","s":"group","c":"Dallas","o":"Netherlands"},{"d":"2026-06-20","s":"group","c":"Monterrey","o":"Tunisia"},{"d":"2026-06-25","s":"group","c":"Dallas","o":"Sweden"},{"d":"2026-06-29","s":"r32","c":"Houston","o":"Brazil"}]},"Jordan":{"camp":{"ll":[45.5152,-122.6784],"city":"Portland OR"},"matches":[{"d":"2026-06-16","s":"group","c":"San Francisco Bay Area","o":"Austria"},{"d":"2026-06-22","s":"group","c":"San Francisco Bay Area","o":"Algeria"},{"d":"2026-06-27","s":"group","c":"Dallas","o":"Argentina"}]},"Mexico":{"camp":{"ll":[19.4326,-99.1332],"city":"Mexico City CDMX"},"matches":[{"d":"2026-06-11","s":"group","c":"Mexico City","o":"South Africa"},{"d":"2026-06-18","s":"group","c":"Guadalajara","o":"South Korea"},{"d":"2026-06-24","s":"group","c":"Mexico City","o":"Czech Republic"},{"d":"2026-06-30","s":"r32","c":"Mexico City","o":"Ecuador"},{"d":"2026-07-05","s":"r16","c":"Mexico City","o":"England"}]},"Morocco":{"camp":{"ll":[40.6337,-74.5099],"city":"Warren NJ"},"matches":[{"d":"2026-06-13","s":"group","c":"New York/New Jersey","o":"Brazil"},{"d":"2026-06-19","s":"group","c":"Boston","o":"Scotland"},{"d":"2026-06-24","s":"group","c":"Atlanta","o":"Haiti"},{"d":"2026-06-29","s":"r32","c":"Monterrey","o":"Netherlands"},{"d":"2026-07-04","s":"r16","c":"Houston","o":"Canada"}]},"Netherlands":{"camp":{"ll":[39.0997,-94.5786],"city":"Kansas City MO"},"matches":[{"d":"2026-06-14","s":"group","c":"Dallas","o":"Japan"},{"d":"2026-06-20","s":"group","c":"Houston","o":"Sweden"},{"d":"2026-06-25","s":"group","c":"Kansas City","o":"Tunisia"},{"d":"2026-06-29","s":"r32","c":"Monterrey","o":"Morocco"}]},"New Zealand":{"camp":{"ll":[32.7157,-117.1611],"city":"San Diego CA"},"matches":[{"d":"2026-06-15","s":"group","c":"Los Angeles","o":"Iran"},{"d":"2026-06-21","s":"group","c":"Vancouver","o":"Egypt"},{"d":"2026-06-26","s":"group","c":"Vancouver","o":"Belgium"}]},"Norway":{"camp":{"ll":[36.0726,-79.792],"city":"Greensboro NC"},"matches":[{"d":"2026-06-16","s":"group","c":"Boston","o":"Iraq"},{"d":"2026-06-22","s":"group","c":"New York/New Jersey","o":"Senegal"},{"d":"2026-06-26","s":"group","c":"Boston","o":"France"},{"d":"2026-06-30","s":"r32","c":"Dallas","o":"Ivory Coast"},{"d":"2026-07-05","s":"r16","c":"New York/New Jersey","o":"Brazil"}]},"Panama":{"camp":{"ll":[44.0847,-79.8036],"city":"New Tecumseth ON"},"matches":[{"d":"2026-06-17","s":"group","c":"Toronto","o":"Ghana"},{"d":"2026-06-23","s":"group","c":"Toronto","o":"Croatia"},{"d":"2026-06-27","s":"group","c":"New York/New Jersey","o":"England"}]},"Paraguay":{"camp":{"ll":[37.3382,-121.8863],"city":"San Jose CA"},"matches":[{"d":"2026-06-12","s":"group","c":"Los Angeles","o":"United States"},{"d":"2026-06-19","s":"group","c":"San Francisco Bay Area","o":"Turkey"},{"d":"2026-06-25","s":"group","c":"San Francisco Bay Area","o":"Australia"},{"d":"2026-06-29","s":"r32","c":"Boston","o":"Germany"},{"d":"2026-07-04","s":"r16","c":"Philadelphia","o":"France"}]},"Portugal":{"camp":{"ll":[26.7056,-80.0364],"city":"Palm Beach FL"},"matches":[{"d":"2026-06-17","s":"group","c":"Houston","o":"DR Congo"},{"d":"2026-06-23","s":"group","c":"Houston","o":"Uzbekistan"},{"d":"2026-06-27","s":"group","c":"Miami","o":"Colombia"},{"d":"2026-07-02","s":"r32","c":"Toronto","o":"Croatia"},{"d":"2026-07-06","s":"r16","c":"Dallas","o":"Spain"}]},"Qatar":{"camp":{"ll":[34.4358,-119.8276],"city":"Goleta CA"},"matches":[{"d":"2026-06-13","s":"group","c":"San Francisco Bay Area","o":"Switzerland"},{"d":"2026-06-18","s":"group","c":"Vancouver","o":"Canada"},{"d":"2026-06-24","s":"group","c":"Seattle","o":"Bosnia and Herzegovina"}]},"Saudi Arabia":{"camp":{"ll":[30.2672,-97.7431],"city":"Austin TX"},"matches":[{"d":"2026-06-15","s":"group","c":"Miami","o":"Uruguay"},{"d":"2026-06-21","s":"group","c":"Atlanta","o":"Spain"},{"d":"2026-06-26","s":"group","c":"Houston","o":"Cape Verde"}]},"Scotland":{"camp":{"ll":[35.2271,-80.8431],"city":"Charlotte NC"},"matches":[{"d":"2026-06-13","s":"group","c":"Boston","o":"Haiti"},{"d":"2026-06-19","s":"group","c":"Boston","o":"Morocco"},{"d":"2026-06-24","s":"group","c":"Miami","o":"Brazil"}]},"Senegal":{"camp":{"ll":[40.4862,-74.4518],"city":"New Brunswick NJ"},"matches":[{"d":"2026-06-16","s":"group","c":"New York/New Jersey","o":"France"},{"d":"2026-06-22","s":"group","c":"New York/New Jersey","o":"Norway"},{"d":"2026-06-26","s":"group","c":"Toronto","o":"Iraq"},{"d":"2026-07-01","s":"r32","c":"Seattle","o":"Belgium"}]},"South Africa":{"camp":{"ll":[20.1011,-98.7591],"city":"Pachuca HGO"},"matches":[{"d":"2026-06-11","s":"group","c":"Mexico City","o":"Mexico"},{"d":"2026-06-18","s":"group","c":"Atlanta","o":"Czech Republic"},{"d":"2026-06-24","s":"group","c":"Monterrey","o":"South Korea"},{"d":"2026-06-28","s":"r32","c":"Los Angeles","o":"Canada"}]},"South Korea":{"camp":{"ll":[20.6767,-103.3475],"city":"Guadalajara JAL"},"matches":[{"d":"2026-06-11","s":"group","c":"Guadalajara","o":"Czech Republic"},{"d":"2026-06-18","s":"group","c":"Guadalajara","o":"Mexico"},{"d":"2026-06-24","s":"group","c":"Monterrey","o":"South Africa"}]},"Spain":{"camp":{"ll":[35.0456,-85.3097],"city":"Chattanooga TN"},"matches":[{"d":"2026-06-15","s":"group","c":"Atlanta","o":"Cape Verde"},{"d":"2026-06-21","s":"group","c":"Atlanta","o":"Saudi Arabia"},{"d":"2026-06-26","s":"group","c":"Guadalajara","o":"Uruguay"},{"d":"2026-07-02","s":"r32","c":"Los Angeles","o":"Austria"},{"d":"2026-07-06","s":"r16","c":"Dallas","o":"Portugal"}]},"Sweden":{"camp":{"ll":[33.1507,-96.8236],"city":"Frisco TX"},"matches":[{"d":"2026-06-14","s":"group","c":"Monterrey","o":"Tunisia"},{"d":"2026-06-20","s":"group","c":"Houston","o":"Netherlands"},{"d":"2026-06-25","s":"group","c":"Dallas","o":"Japan"},{"d":"2026-06-30","s":"r32","c":"New York/New Jersey","o":"France"}]},"Switzerland":{"camp":{"ll":[32.7157,-117.1611],"city":"San Diego CA"},"matches":[{"d":"2026-06-13","s":"group","c":"San Francisco Bay Area","o":"Qatar"},{"d":"2026-06-18","s":"group","c":"Los Angeles","o":"Bosnia and Herzegovina"},{"d":"2026-06-24","s":"group","c":"Vancouver","o":"Canada"},{"d":"2026-07-02","s":"r32","c":"Vancouver","o":"Algeria"},{"d":"2026-07-07","s":"r16","c":"Vancouver","o":"Colombia"}]},"Tunisia":{"camp":{"ll":[25.6573,-100.4024],"city":"San Pedro Garza Garcia NL"},"matches":[{"d":"2026-06-14","s":"group","c":"Monterrey","o":"Sweden"},{"d":"2026-06-20","s":"group","c":"Monterrey","o":"Japan"},{"d":"2026-06-25","s":"group","c":"Kansas City","o":"Netherlands"}]},"Turkey":{"camp":{"ll":[33.4152,-111.8315],"city":"Mesa AZ"},"matches":[{"d":"2026-06-13","s":"group","c":"Vancouver","o":"Australia"},{"d":"2026-06-19","s":"group","c":"San Francisco Bay Area","o":"Paraguay"},{"d":"2026-06-25","s":"group","c":"Los Angeles","o":"United States"}]},"United States":{"camp":{"ll":[33.6846,-117.8265],"city":"Irvine CA"},"matches":[{"d":"2026-06-12","s":"group","c":"Los Angeles","o":"Paraguay"},{"d":"2026-06-19","s":"group","c":"Seattle","o":"Australia"},{"d":"2026-06-25","s":"group","c":"Los Angeles","o":"Turkey"},{"d":"2026-07-01","s":"r32","c":"San Francisco Bay Area","o":"Bosnia and Herzegovina"},{"d":"2026-07-06","s":"r16","c":"Seattle","o":"Belgium"}]},"Uruguay":{"camp":{"ll":[20.6296,-87.0739],"city":"Playa del Carmen QR"},"matches":[{"d":"2026-06-15","s":"group","c":"Miami","o":"Saudi Arabia"},{"d":"2026-06-21","s":"group","c":"Miami","o":"Cape Verde"},{"d":"2026-06-26","s":"group","c":"Guadalajara","o":"Spain"}]},"Uzbekistan":{"camp":{"ll":[33.749,-84.388],"city":"Atlanta GA"},"matches":[{"d":"2026-06-17","s":"group","c":"Mexico City","o":"Colombia"},{"d":"2026-06-23","s":"group","c":"Houston","o":"Portugal"},{"d":"2026-06-27","s":"group","c":"Atlanta","o":"DR Congo"}]}}}};
+
+/* ===== MODEL ===== */
+const P = { busThr: 250, road: 1.25, up1: 50, up2: 100, up3: 125,
+            cruise: 3.2, lto: 800, co2: 3.16, rf: 1.7, buskg: 1.5,
+            pax: 50, seatF: 0.19, carYr: 4.6 };
+
+function hav(a, b) {
+  const t = Math.PI / 180, dLa = (b[0]-a[0])*t, dLo = (b[1]-a[1])*t;
+  const h = Math.sin(dLa/2)**2 + Math.cos(a[0]*t)*Math.cos(b[0]*t)*Math.sin(dLo/2)**2;
+  return 2*6371*Math.asin(Math.sqrt(h));
+}
+function legEmit(gcd) {
+  if (gcd < P.busThr) {
+    const km = gcd * P.road;
+    return { mode:"bus", km, t: km*P.buskg/1000 };
+  }
+  const up = gcd<550 ? P.up1 : (gcd<=5500 ? P.up2 : P.up3);
+  const km = gcd + up;
+  return { mode:"air", km, t: (P.lto + P.cruise*km)*P.co2*P.rf/1000 };
+}
+// legs for a team: array of {from:[ll], to:[ll], fromN, toN, ...legEmit}
+function teamLegs(wc, team, model) {
+  const T = DATA[wc].teams[team], V = DATA[wc].venues;
+  const legs = [];
+  const camp = T.camp.ll, campN = "Base camp (" + T.camp.city + ")";
+  let prev = camp, prevN = campN;
+  T.matches.forEach((m, i) => {
+    const v = V[m.c];
+    if (model === "star") {
+      legs.push(mk(camp, campN, v, m.c, i+1));
+      legs.push(mk(v, m.c, camp, campN, i+1));
+    } else {
+      legs.push(mk(prev, prevN, v, m.c, i+1));
+      prev = v; prevN = m.c;
+    }
+  });
+  return legs;
+  function mk(f, fn, t, tn, mi) {
+    const gcd = hav(f, t);
+    return { from:f, to:t, fromN:fn, toN:tn, matchIdx:mi, gcd, ...legEmit(gcd) };
+  }
+}
+function teamStats(wc, team, model) {
+  const legs = teamLegs(wc, team, model);
+  const s = { legs, km:0, airKm:0, busKm:0, flights:0, t:0, airT:0, longest:0 };
+  for (const l of legs) {
+    s.km += l.km; s.t += l.t;
+    if (l.mode === "air") { s.airKm += l.km; s.flights++; s.airT += l.t; s.longest = Math.max(s.longest, l.km); }
+    else s.busKm += l.km;
+  }
+  s.seatT = s.airKm * P.pax * P.seatF / 1000;
+  return s;
+}
+function allStats(wc, model) {
+  return Object.keys(DATA[wc].teams).map(team => ({ wc, team, ...teamStats(wc, team, model) }));
+}
+/* ===== /MODEL ===== */
+
+const $ = id => document.getElementById(id);
+let state = { wc:"2026", team:"France", model:"star", metric:"co2", scope:"one" };
+
+// controls
+const selWC = $("selWC"), selTeam = $("selTeam");
+for (const yr of Object.keys(DATA)) {
+  const o = document.createElement("option"); o.value = yr; o.textContent = DATA[yr].name; selWC.appendChild(o);
+}
+selWC.value = state.wc;
+function fillTeams() {
+  selTeam.innerHTML = "";
+  for (const t of Object.keys(DATA[state.wc].teams)) {
+    const o = document.createElement("option"); o.value = t; o.textContent = t; selTeam.appendChild(o);
+  }
+  if (!DATA[state.wc].teams[state.team]) state.team = Object.keys(DATA[state.wc].teams)[0];
+  selTeam.value = state.team;
+}
+selWC.onchange = () => { state.wc = selWC.value; fillTeams(); render(); };
+selTeam.onchange = () => { state.team = selTeam.value; render(); };
+function seg(id, key) {
+  $(id).querySelectorAll("button").forEach(b => b.onclick = () => {
+    $(id).querySelectorAll("button").forEach(x => x.classList.remove("on"));
+    b.classList.add("on"); state[key] = b.dataset.v; render();
+  });
+}
+seg("segModel","model"); seg("segMetric","metric"); seg("segScope","scope");
+
+// map
+const map = L.map("map", { scrollWheelZoom:false });
+L.tileLayer("https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png",
+  { attribution:"© OpenStreetMap © CARTO", maxZoom:12, subdomains:"abcd" }).addTo(map);
+let mapLayer = L.layerGroup().addTo(map);
+
+function drawMap() {
+  mapLayer.clearLayers();
+  const T = DATA[state.wc].teams[state.team], V = DATA[state.wc].venues;
+  const legs = teamLegs(state.wc, state.team, state.model);
+  const seen = new Set(), pts = [T.camp.ll];
+  for (const l of legs) {
+    const key = [l.from, l.to].map(x => x.join()).sort().join("|");
+    const style = l.mode === "air"
+      ? { color:"#7862c9", weight:2, opacity:0.85 }
+      : { color:"#8a93a0", weight:2, opacity:0.9, dashArray:"5 6" };
+    if (!seen.has(key)) {
+      L.polyline([l.from, l.to], style).addTo(mapLayer)
+        .bindTooltip(`${l.fromN} → ${l.toN}<br>${Math.round(l.km).toLocaleString()} km, ${l.mode}, ${l.t.toFixed(1)} tCO2e`);
+      seen.add(key);
+    }
+    pts.push(l.to);
+  }
+  // camp marker
+  L.marker(T.camp.ll, { icon: L.divIcon({ className:"", html:'<span class="camp-badge">CAMP</span>', iconAnchor:[18,8] }) })
+    .addTo(mapLayer).bindTooltip("Base camp: " + T.camp.city);
+  // venue markers in match order (dedupe positions, join numbers)
+  const byCity = {};
+  T.matches.forEach((m, i) => (byCity[m.c] = byCity[m.c] || []).push(i+1));
+  for (const [c, nums] of Object.entries(byCity)) {
+    L.marker(V[c], { icon: L.divIcon({ className:"", html:`<div class="num-badge">${nums.join(",")}</div>`, iconAnchor:[10,10] }) })
+      .addTo(mapLayer).bindTooltip(c + " (match " + nums.join(", ") + ")");
+  }
+  map.fitBounds(L.latLngBounds(pts).pad(0.25));
+}
+
+// sidebar
+function drawSidebar() {
+  const T = DATA[state.wc].teams[state.team];
+  const s = teamStats(state.wc, state.team, state.model);
+  const all = allStats(state.wc, state.model);
+  const metricOf = x => state.metric === "km" ? x.km : x.t;
+  const rank = all.slice().sort((a,b) => metricOf(b)-metricOf(a)).findIndex(x => x.team === state.team) + 1;
+  const fleetT = all.reduce((a,x) => a+x.t, 0);
+  const stages = T.matches.map(m => m.s);
+  const last = stages[stages.length-1];
+  const runName = { group:"group stage", r32:"round of 32", r16:"round of 16", qf:"quarterfinal", sf:"semifinal", third:"third-place match", final:"final" }[last];
+  const cars = s.t / P.carYr;
+  const fmtT = v => v >= 10 ? v.toFixed(0) : v >= 0.05 ? v.toFixed(1) : "<0.1";
+  const carTxt = cars >= 1 ? `<b>${cars.toFixed(0)} cars driven for a full year</b>` : `<b>less than a single car driven for a year</b>`;
+  $("sidebar").innerHTML = `
+    <h2>${state.team} at ${DATA[state.wc].name}</h2>
+    <div class="run">${T.matches.length} matches, reached ${runName}${DATA[state.wc].complete ? "" : " (to date)"} · camp: ${T.camp.city}</div>
+    <div class="bignum">${fmtT(s.t)}</div>
+    <div class="bignum-cap">tonnes CO2e from team travel (charter basis)</div>
+    <div class="stat"><span>Total travel</span><b>${Math.round(s.km).toLocaleString()} km</b></div>
+    <div class="stat"><span>Flights taken</span><b>${s.flights}</b></div>
+    <div class="stat"><span>Air / surface km</span><b>${Math.round(s.airKm).toLocaleString()} / ${Math.round(s.busKm).toLocaleString()}</b></div>
+    <div class="stat"><span>Longest single leg</span><b>${Math.round(s.longest).toLocaleString()} km</b></div>
+    <div class="stat"><span>Per-seat equivalent<span class="sm">FIFA-style accounting, 50 pax business</span></span><b>${fmtT(s.seatT)} tCO2e</b></div>
+    <div class="stat"><span>Rank in tournament (${state.metric === "km" ? "distance" : "emissions"})</span><b>#${rank} of ${all.length}</b></div>
+    <div class="stat"><span>Share of all-team emissions</span><b>${(s.t/fleetT*100).toFixed(1)}%</b></div>
+    <div class="equiv">${state.team}'s ${DATA[state.wc].name.split(" ")[0]} run emitted about as much CO2e as ${carTxt} (EPA average vehicle, 4.6 t/yr).</div>`;
+}
+
+// ranking
+function drawRanking() {
+  const metricOf = x => state.metric === "km" ? x.km : x.t;
+  let rows;
+  if (state.scope === "one") {
+    rows = allStats(state.wc, state.model).map(x => ({...x, label:x.team}));
+    $("rankTitle").textContent = "Ranking, " + DATA[state.wc].name;
+  } else {
+    const agg = {};
+    for (const yr of Object.keys(DATA)) allStats(yr, state.model).forEach(x => {
+      const a = agg[x.team] || (agg[x.team] = { team:x.team, km:0, t:0, n:0 });
+      a.km += x.km; a.t += x.t; a.n++;
+    });
+    rows = Object.values(agg).map(a => ({...a, label:`${a.team} (${a.n} WC${a.n>1?"s":""})`}));
+    $("rankTitle").textContent = "Ranking, 2014-2026 combined by country";
+  }
+  rows.sort((a,b) => metricOf(b)-metricOf(a));
+  const max = metricOf(rows[0]) || 1;
+  $("ranking").innerHTML = rows.map((x,i) => {
+    const hl = x.team === state.team;
+    const v = metricOf(x);
+    return `<div class="rrow${hl ? " hl":""}"><span class="rk">${i+1}</span><span>${x.label}</span>
+      <div class="bar" style="width:${(v/max*100).toFixed(1)}%"></div>
+      <span class="num">${state.metric === "km" ? Math.round(v).toLocaleString() : (v >= 10 ? v.toFixed(0) : v >= 0.05 ? v.toFixed(1) : "<0.1")}</span></div>`;
+  }).join("");
+  const el = $("ranking").querySelector(".hl");
+  if (el) el.scrollIntoView({ block:"nearest" });
+}
+
+// cumulative line (dependency-free SVG); follows the metric toggle
+function drawLine() {
+  const val = l => state.metric === "km" ? l.km : l.t;
+  const unit = state.metric === "km" ? "km" : "tCO2e";
+  let sel, avg, maxN, xLabel;
+  if (state.scope === "one") {
+    const cum = t => {
+      const legs = teamLegs(state.wc, t, state.model), T = DATA[state.wc].teams[t];
+      const out = [0];
+      for (let i = 1; i <= T.matches.length; i++)
+        out.push(legs.filter(l => l.matchIdx <= i).reduce((a,l) => a+val(l), 0));
+      return out;
+    };
+    sel = cum(state.team);
+    maxN = Math.max(...Object.keys(DATA[state.wc].teams).map(t => DATA[state.wc].teams[t].matches.length));
+    avg = [0];
+    for (let i = 1; i <= maxN; i++) {
+      const vals = Object.keys(DATA[state.wc].teams)
+        .filter(t => DATA[state.wc].teams[t].matches.length >= i).map(t => cum(t)[i]);
+      avg.push(vals.reduce((a,b) => a+b, 0) / vals.length);
+    }
+    xLabel = i => i === 0 ? "start" : "M" + i;
+    $("lineTitle").textContent =
+      `Cumulative ${state.metric === "km" ? "travel" : "emissions"} by match, ${DATA[state.wc].name} only: ${state.team} vs field`;
+  } else {
+    // cumulative across the four tournaments, by country
+    const yrs = Object.keys(DATA);
+    const wcTotal = (yr, t) => DATA[yr].teams[t]
+      ? teamLegs(yr, t, state.model).reduce((a,l) => a+val(l), 0) : 0;
+    // benchmark: countries that qualified for all four tournaments only,
+    // so the average is not dragged down by qualification gaps
+    const regulars = Object.keys(DATA[yrs[0]].teams)
+      .filter(t => yrs.every(yr => DATA[yr].teams[t]));
+    const cumAll = t => {
+      const out = [0]; let run = 0;
+      for (const yr of yrs) { run += wcTotal(yr, t); out.push(run); }
+      return out;
+    };
+    sel = cumAll(state.team);
+    maxN = yrs.length;
+    avg = Array(maxN + 1).fill(0);
+    for (const t of regulars) cumAll(t).forEach((v,i) => avg[i] += v);
+    avg = avg.map(v => v / regulars.length);
+    xLabel = i => i === 0 ? "" : yrs[i-1];
+    $("lineTitle").textContent =
+      `Cumulative ${state.metric === "km" ? "travel" : "emissions"} across all four World Cups: ${state.team} vs four-time qualifiers`;
+  }
+
+  const W = 560, H = 465, L = 62, R = 14, T0 = 14, B = 42;
+  const yMax = Math.max(1, ...sel, ...avg) * 1.08;
+  const xs = i => L + i * (W - L - R) / Math.max(1, maxN);
+  const ys = v => T0 + (H - T0 - B) * (1 - v / yMax);
+  const path = arr => arr.map((v,i) => (i ? "L" : "M") + xs(i).toFixed(1) + " " + ys(v).toFixed(1)).join(" ");
+  const fmt = v => v >= 1000 ? (v/1000).toFixed(v >= 10000 ? 0 : 1) + "k" : (v >= 10 || v === 0 ? Math.round(v) : v.toFixed(1));
+  let g = "";
+  // y gridlines + labels (4 ticks)
+  for (let k = 0; k <= 4; k++) {
+    const v = yMax * k / 4, y = ys(v);
+    g += `<line x1="${L}" y1="${y}" x2="${W-R}" y2="${y}" stroke="#e2e5ea" stroke-width="1"/>`;
+    g += `<text x="${L-7}" y="${y+3.5}" text-anchor="end" font-size="10" fill="#5c6470">${fmt(v)}</text>`;
+  }
+  // x labels
+  for (let i = 0; i <= maxN; i++)
+    g += `<text x="${xs(i)}" y="${H-B+16}" text-anchor="middle" font-size="10" fill="#5c6470">${xLabel(i)}</text>`;
+  // series
+  g += `<path d="${path(avg)}" fill="none" stroke="#b3b0bf" stroke-width="1.8" stroke-dasharray="5 4"/>`;
+  g += `<path d="${path(sel)}" fill="none" stroke="#7862c9" stroke-width="2.5"/>`;
+  sel.forEach((v,i) => { g += `<circle cx="${xs(i)}" cy="${ys(v)}" r="3" fill="#7862c9"><title>${state.scope === "one" ? "Match " + i : (i === 0 ? "start" : "through " + xLabel(i))}: ${fmt(v)} ${unit}</title></circle>`; });
+  // direct endpoint labels (editorial style, no legend)
+  const lastS = sel.length-1, lastA = avg.length-1;
+  const yS = ys(sel[lastS]), yA = ys(avg[lastA]);
+  const sep = Math.abs(yS - yA) < 22 ? (yS < yA ? -11 : 11) : 0;
+  const anchS = lastS === maxN ? "end" : "start", dxS = lastS === maxN ? -2 : 7;
+  g += `<text x="${xs(lastS)+dxS}" y="${yS - 9 + sep}" text-anchor="${anchS}" font-size="11.5" font-weight="700" fill="#7862c9">${state.team}, ${fmt(sel[lastS])} ${unit}</text>`;
+  g += `<text x="${xs(lastA)-2}" y="${yA - 9 - sep}" text-anchor="end" font-size="11" fill="#8a8794">${state.scope === "one" ? "field average" : "avg four-time qualifier"}, ${fmt(avg[lastA])} ${unit}</text>`;
+  const caption = state.scope === "one"
+    ? "The field average counts only teams still alive at each match, so deep runs are compared like for like."
+    : "Totals reflect qualification and tournament survival as much as travel intensity: a deep run means more matches, and more matches mean more travel. Benchmark is the average of countries that qualified for all four tournaments.";
+  $("lineBox").innerHTML =
+    `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:calc(100% - 58px)" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">${g}</svg>`
+    + `<div class="chartcap">${caption}</div>`;
+}
+
+function render() {
+  $("badge").style.display = DATA[state.wc].complete ? "none" : "";
+  $("badge").textContent = DATA[state.wc].note || "";
+  $("modelNote").innerHTML = state.model === "star"
+    ? "<b>Base-camp returns:</b> the team flies from its base camp to each match city and back again, every match. This is how teams actually operate: the camp holds their training pitch, staff, and security setup. The higher, more realistic count."
+    : "<b>Venue to venue:</b> the team moves directly from one match city to the next without returning to camp. A lower-bound count, and the convention ESPN uses for published mileage.";
+  $("mapTitle").textContent = `Travel map: ${state.team}, ${DATA[state.wc].name}`;
+  drawMap(); drawSidebar(); drawRanking(); drawLine();
+}
+fillTeams();
+render();
+</script>
+</body>
+</html>
