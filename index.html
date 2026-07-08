@@ -140,7 +140,7 @@
           <button data-v="km">Distance km</button>
         </span>
         <span class="seg" id="segScope">
-          <button data-v="one" class="on">This World Cup</button>
+          <button data-v="one" class="on" id="scopeOneBtn">2026 only</button>
           <button data-v="all">All four combined</button>
         </span>
       </div>
@@ -451,6 +451,7 @@ function render() {
     ? "<b>Base-camp returns:</b> the team flies from its base camp to each match city and back again, every match. This is how teams actually operate: the camp holds their training pitch, staff, and security setup. The higher, more realistic count."
     : "<b>Venue to venue:</b> the team moves directly from one match city to the next without returning to camp. A lower-bound count, and the convention ESPN uses for published mileage.";
   $("mapTitle").textContent = `Travel map: ${state.team}, ${DATA[state.wc].name}`;
+  $("scopeOneBtn").textContent = state.wc + " only";
   drawStats(); drawMap(); drawSidebar(); drawRanking(); drawLine();
 }
 fillTeams();
